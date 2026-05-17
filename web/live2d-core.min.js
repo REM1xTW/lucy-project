@@ -1,0 +1,1 @@
+Failed to fetch zenghongtu/live2d-model-assets@main from GitHub.

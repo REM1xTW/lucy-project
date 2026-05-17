@@ -1,0 +1,30 @@
+{
+	"Version": 3,
+	"FileReferences": {
+		"Moc": "youling.moc3",
+		"Textures": [
+			"maid.4096/texture_00.png",
+			"maid.4096/texture_01.png",
+			"maid.4096/texture_02.png"
+		],
+		"Physics": "youling.physics3.json",
+		"DisplayInfo": "youling.cdi3.json",
+		"Expressions": [
+			{ "Name": "Mlove", "File": "expressions/Mlove.exp3.json" },
+			{ "Name": "Mhonglian", "File": "expressions/Mhonglian.exp3.json" },
+			{ "Name": "Mqianqian", "File": "expressions/Mqianqian.exp3.json" },
+			{ "Name": "M QAQ", "File": "expressions/M QAQ.exp3.json" },
+			{ "Name": "Mliuhan", "File": "expressions/Mliuhan.exp3.json" },
+			{ "Name": "Mshengqi", "File": "expressions/Mshengqi.exp3.json" },
+			{ "Name": "Mheilian", "File": "expressions/Mheilian.exp3.json" },
+			{ "Name": "Mbuling", "File": "expressions/Mbuling.exp3.json" }
+		]
+	},
+	"Groups": [
+		{
+			"Target": "Parameter",
+			"Name": "LipSync",
+			"Ids": []
+		}
+	]
+}

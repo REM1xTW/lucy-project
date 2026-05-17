@@ -1,0 +1,19 @@
+{
+  "waifuPath": "./model/",
+  "cdnPath": "https://cdn.jsdelivr.net/gh/fghrsh/live2d_api@latest/dist/",
+  "modelId": "pio",
+  "models": [
+    {
+      "model": "pio",
+      "textures": ["texture_00.png"],
+      "scale": 0.8,
+      "yOffset": 0
+    }
+  ],
+  "messages": [
+    {
+      "selector": ".copy-btn",
+      "text": ["好棒棒，快把別人的成果也分享給我嘛！"]
+    }
+  ]
+}

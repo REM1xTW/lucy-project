@@ -1,0 +1,8 @@
+{
+  "models": [
+    {
+      "model": "youling",
+      "file": "youling.model3.json"
+    }
+  ]
+}

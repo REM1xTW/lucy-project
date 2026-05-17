@@ -1,0 +1,4040 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>LUCY AI</title>
+  <style>
+    :root {
+      --chat-blur: 0px;
+      --panel-height-half: min(56vh, 460px);
+      --panel-height-full: calc(100vh - 16px - env(safe-area-inset-top));
+      --panel-height: var(--panel-height-half);
+      --panel-collapsed: calc(var(--panel-height) - 112px);
+      --panel-bg: linear-gradient(180deg, rgba(14, 14, 26, 0.78) 0%, rgba(11, 11, 22, 0.92) 100%);
+      --panel-border: rgba(168, 85, 247, 0.24);
+      --text-main: #f8f7ff;
+      --text-soft: rgba(240, 235, 255, 0.76);
+      --purple-main: #a855f7;
+      --purple-deep: #7c3aed;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at top, #25163d 0%, #130f25 42%, #090911 100%);
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: "SF Pro Display", "SF Pro Text", "Inter", "Menlo", sans-serif;
+      color: var(--text-main);
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    .glow-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #a855f7, #7c3aed, #ec4899);
+      z-index: 90;
+      opacity: 0.95;
+    }
+
+    #canvas-wrapper {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .character-fallback {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+      background:
+        radial-gradient(circle at top, #25163d 0%, #130f25 42%, #090911 100%),
+        linear-gradient(180deg, rgba(8, 8, 16, 0.18) 0%, rgba(8, 8, 16, 0.28) 45%, rgba(8, 8, 16, 0.48) 100%);
+    }
+
+    .character-fallback.is-visible {
+      opacity: 1;
+    }
+
+    .character-fallback img {
+      width: min(78vw, 560px);
+      max-height: min(84vh, 900px);
+      object-fit: contain;
+      object-position: center bottom;
+      filter: drop-shadow(0 16px 40px rgba(0, 0, 0, 0.34));
+      opacity: 0.96;
+    }
+
+    @media (max-width: 767px) {
+      .character-fallback img {
+        width: min(92vw, 440px);
+        max-height: 76vh;
+      }
+    }
+
+    .character-loading-cover {
+      position: fixed;
+      inset: 0;
+      z-index: 6;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+      background:
+        radial-gradient(circle at top, #25163d 0%, #130f25 42%, #090911 100%),
+        linear-gradient(180deg, rgba(8, 8, 16, 0.18) 0%, rgba(8, 8, 16, 0.28) 45%, rgba(8, 8, 16, 0.48) 100%);
+    }
+
+    .character-loading-cover.is-visible {
+      opacity: 1;
+    }
+
+    .character-loading-cover img {
+      width: min(78vw, 560px);
+      max-height: min(84vh, 900px);
+      object-fit: contain;
+      object-position: center bottom;
+      filter: drop-shadow(0 16px 40px rgba(0, 0, 0, 0.34));
+      opacity: 0.96;
+    }
+
+    @media (max-width: 767px) {
+      .character-loading-cover img {
+        width: min(92vw, 440px);
+        max-height: 76vh;
+      }
+    }
+
+    .ambient-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 22%, rgba(168, 85, 247, 0.22), transparent 34%),
+        linear-gradient(180deg, rgba(8, 8, 16, 0.18) 0%, rgba(8, 8, 16, 0.28) 45%, rgba(8, 8, 16, 0.48) 100%);
+    }
+
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: max(16px, env(safe-area-inset-top)) 18px 12px;
+      pointer-events: none;
+    }
+
+    .topbar > * {
+      pointer-events: auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 20px;
+      background: rgba(10, 10, 18, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 12px rgba(34, 197, 94, 0.9);
+      animation: pulse 2s infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.46; transform: scale(0.9); }
+    }
+
+    .brand-title {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .brand-title strong {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .brand-title span {
+      font-size: 12px;
+      color: var(--text-soft);
+      letter-spacing: 0.02em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-btn,
+    .visibility-btn,
+    .fab-chat {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(10, 10, 18, 0.34);
+      color: var(--text-main);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .icon-btn:hover,
+    .visibility-btn:hover,
+    .fab-chat:hover {
+      transform: translateY(-1px);
+      border-color: rgba(168, 85, 247, 0.42);
+      background: rgba(20, 18, 35, 0.56);
+    }
+
+    .icon-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 16px;
+      font-size: 20px;
+    }
+
+    .visibility-btn {
+      padding: 11px 14px;
+      border-radius: 16px;
+      font-size: 12px;
+      color: #e9d5ff;
+      white-space: nowrap;
+    }
+
+    .hero-copy {
+      position: fixed;
+      left: 20px;
+      right: 20px;
+      bottom: calc(128px + env(safe-area-inset-bottom));
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-width: 460px;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    @media (max-width: 767px) {
+      .hero-copy {
+        bottom: calc(118px + env(safe-area-inset-bottom));
+        gap: 8px;
+      }
+
+      :root {
+        --panel-height-half: min(64vh, 560px);
+      }
+
+      .chat-panel {
+        border-radius: 22px 22px 0 0;
+      }
+
+      .sheet-handle-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+          'handle handle'
+          'title actions';
+        align-items: center;
+        gap: 8px 10px;
+        padding: 8px 12px 6px;
+      }
+
+      .sheet-handle {
+        grid-area: handle;
+        width: 42px;
+        margin: 0 auto;
+      }
+
+      .sheet-title-wrap {
+        grid-area: title;
+        gap: 6px;
+        min-width: 0;
+      }
+
+      .sheet-title {
+        font-size: 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .sheet-state {
+        max-width: 100%;
+        padding: 5px 8px;
+        font-size: 10px;
+      }
+
+      .sheet-actions {
+        grid-area: actions;
+        gap: 2px;
+      }
+
+      .sheet-expand,
+      .sheet-close {
+        padding: 6px 8px;
+      }
+
+      .chat-tabs {
+        gap: 6px;
+        padding: 0 12px 10px;
+      }
+
+      .tab {
+        padding: 9px 12px;
+        font-size: 12px;
+      }
+
+      .tab-archive {
+        display: none;
+      }
+
+      .tab-add {
+        padding-inline: 10px;
+      }
+
+      .session-meta {
+        display: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      .session-chip {
+        display: flex !important;
+        width: 100%;
+        min-width: 0;
+        min-height: 0;
+        padding: 8px 10px;
+        border-radius: 14px;
+        font-size: 11px;
+        line-height: 1.3;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        justify-content: center;
+        gap: 4px;
+        white-space: normal !important;
+      }
+
+      .session-chip strong,
+      .session-chip span {
+        display: block;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .session-chip span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .session-chip-primary,
+      .session-chip-context {
+        grid-column: 1 / -1;
+      }
+
+      .messages {
+        padding: 12px 12px 16px;
+        gap: 10px;
+      }
+
+      .message {
+        max-width: min(92%, 520px);
+        padding: 12px 13px;
+        font-size: 13px;
+      }
+
+      .message-avatar {
+        width: 30px;
+        height: 30px;
+      }
+
+      .input-area {
+        gap: 8px;
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      }
+
+      .input-shell {
+        min-width: 0;
+      }
+
+      .hero-badge {
+        padding: 6px 10px;
+        font-size: 11px;
+      }
+
+      .hero-copy h2 {
+        font-size: 24px;
+        line-height: 1.08;
+      }
+
+      .hero-copy p {
+        font-size: 12px;
+        line-height: 1.45;
+        max-width: 24em;
+      }
+
+      .mood-card {
+        top: calc(78px + env(safe-area-inset-top));
+        left: 16px;
+        max-width: 156px;
+        padding: 6px 10px;
+        border-radius: 999px;
+      }
+
+      .mood-label {
+        margin-bottom: 0;
+        font-size: 11px;
+      }
+
+      .mood-note {
+        display: none;
+      }
+    }
+
+    .mood-card {
+      position: fixed;
+      top: calc(88px + env(safe-area-inset-top));
+      left: 20px;
+      z-index: 18;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: min(210px, calc(100vw - 40px));
+      padding: 7px 11px;
+      border-radius: 999px;
+      background: rgba(16, 14, 28, 0.58);
+      border: 1px solid rgba(168, 85, 247, 0.22);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+      pointer-events: none;
+    }
+
+    .mood-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 0;
+      font-size: 12px;
+      font-weight: 700;
+      color: #f3e8ff;
+      letter-spacing: 0.01em;
+      min-width: 0;
+    }
+
+    .mood-label .emoji {
+      font-size: 16px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .mood-title-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mood-note {
+      display: none;
+    }
+
+
+    .hero-copy.hidden {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+
+    .hero-badge {
+      align-self: flex-start;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(16, 14, 28, 0.62);
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      font-size: 12px;
+      color: #e9d5ff;
+      letter-spacing: 0.02em;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .hero-copy h2 {
+      font-size: clamp(28px, 6vw, 44px);
+      line-height: 1.04;
+      letter-spacing: -0.03em;
+      text-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .hero-copy p {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--text-soft);
+      max-width: 28em;
+      text-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    .chat-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      height: var(--panel-height);
+      display: flex;
+      justify-content: center;
+      transform: translateY(var(--panel-collapsed));
+      transition: transform 0.28s ease, height 0.24s ease;
+      pointer-events: none;
+    }
+
+    .chat-sheet.dragging {
+      transition: none;
+    }
+
+    .chat-sheet.open {
+      transform: translateY(0);
+    }
+
+    .chat-panel {
+      width: min(100%, 860px);
+      height: 100%;
+      min-height: 0;
+      border-radius: 28px 28px 0 0;
+      border: 1px solid var(--panel-border);
+      background: linear-gradient(180deg, rgba(14, 14, 26, 0.92) 0%, rgba(10, 10, 20, 0.97) 100%);
+      backdrop-filter: blur(var(--chat-blur));
+      -webkit-backdrop-filter: blur(var(--chat-blur));
+      box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.38);
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      overflow: hidden;
+      pointer-events: auto;
+    }
+
+    .sheet-handle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px 8px;
+    }
+
+    .sheet-handle {
+      width: 52px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.26);
+      margin: 0 auto;
+    }
+
+    .sheet-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .sheet-title {
+      font-size: 13px;
+      color: var(--text-soft);
+    }
+
+    .sheet-state {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      color: rgba(255,255,255,0.72);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .sheet-close {
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.76);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 10px;
+    }
+
+    .sheet-close:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .sheet-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .sheet-expand {
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.76);
+      font-size: 12px;
+      cursor: pointer;
+      padding: 7px 10px;
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+
+    .sheet-expand:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .chat-tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 18px 14px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      background: rgba(10, 10, 18, 0.22);
+    }
+
+    .session-meta {
+      display: none;
+      padding: 0;
+      margin: 0;
+      background: transparent;
+    }
+
+    .session-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 30px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.8);
+      font-size: 12px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .session-chip strong {
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .session-chip.warn {
+      border-color: rgba(251,191,36,0.28);
+      color: #fde68a;
+    }
+
+    .session-chip.danger {
+      border-color: rgba(251,113,133,0.34);
+      color: #fecdd3;
+    }
+
+    .chat-tabs::-webkit-scrollbar { display: none; }
+
+    .tab {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-soft);
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    }
+
+    .tab:hover {
+      transform: translateY(-1px);
+      border-color: rgba(168,85,247,0.32);
+    }
+
+    .tab.active {
+      background: linear-gradient(135deg, rgba(168,85,247,0.28), rgba(124,58,237,0.3));
+      border-color: rgba(168, 85, 247, 0.38);
+      color: #fff;
+    }
+
+    .tab-add,
+    .tab-archive {
+      background: rgba(255,255,255,0.04);
+    }
+
+    .messages-viewport {
+      min-height: 0;
+      height: 100%;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+      scroll-padding-bottom: 28px;
+      background: rgba(8, 8, 15, 0.42);
+    }
+
+    .messages {
+      min-height: 100%;
+      padding: 14px 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .chat-row {
+      width: 100%;
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .chat-row.ai {
+      justify-content: flex-start;
+    }
+
+    .chat-row.user,
+    .chat-row.file {
+      justify-content: flex-end;
+    }
+
+    .message-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.18);
+      color: rgba(255,255,255,0.86);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .message-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .message-avatar.user {
+      background: linear-gradient(135deg, rgba(168,85,247,0.36), rgba(124,58,237,0.42));
+    }
+
+    .message-avatar.spacer {
+      visibility: hidden;
+    }
+
+    .message a,
+    .image-caption a {
+      color: #c4b5fd;
+      text-decoration: none;
+      word-break: break-all;
+    }
+
+    .message a:hover,
+    .image-caption a:hover {
+      text-decoration: underline;
+    }
+
+    .message {
+      max-width: min(88%, 520px);
+      padding: 13px 15px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      word-wrap: break-word;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.14);
+    }
+
+    .message.ai {
+      background: rgba(255, 255, 255, 0.1);
+      color: #f4f0ff;
+      border-bottom-left-radius: 6px;
+    }
+
+    .message.user {
+      background: linear-gradient(135deg, rgba(168,85,247,0.88), rgba(124,58,237,0.92));
+      color: #fff;
+      border-bottom-right-radius: 6px;
+    }
+
+    .message.file {
+      align-self: flex-end;
+      background: rgba(30, 24, 48, 0.92);
+      border: 1px solid rgba(168,85,247,0.26);
+      color: #fff;
+      padding: 12px 14px;
+    }
+
+    .message.image {
+      padding: 10px;
+      overflow: hidden;
+    }
+
+    .message-attachments {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .message-sync-meta {
+      margin-top: 8px;
+      font-size: 11px;
+      opacity: 0.8;
+    }
+
+    .message-retry-btn {
+      margin-top: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      background: rgba(168, 85, 247, 0.12);
+      color: #f3e8ff;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .message.image img {
+      display: block;
+      width: min(320px, 72vw);
+      max-width: 100%;
+      min-height: 120px;
+      height: auto;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+      object-fit: cover;
+    }
+
+    .image-fallback {
+      display: block;
+      width: min(320px, 72vw);
+      max-width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.06);
+      color: rgba(255,255,255,0.8);
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .image-caption {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: rgba(255,255,255,0.88);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .rich-line {
+      margin: 0;
+    }
+
+    .rich-line + .rich-line {
+      margin-top: 4px;
+    }
+
+    .rich-title {
+      color: #f5d0fe;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .rich-subtitle {
+      color: #c4b5fd;
+      font-weight: 700;
+    }
+
+    .rich-quote {
+      padding-left: 10px;
+      border-left: 2px solid rgba(96, 165, 250, 0.6);
+      color: #bfdbfe;
+    }
+
+    .rich-bullet {
+      color: #f0abfc;
+      margin-right: 6px;
+      font-weight: 700;
+    }
+
+    .rich-label {
+      color: #67e8f9;
+      font-weight: 700;
+    }
+
+    .rich-strong {
+      color: #f9a8d4;
+      font-weight: 700;
+    }
+
+    .rich-accent {
+      color: #c4b5fd;
+      font-weight: 600;
+    }
+
+    .rich-code {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 8px;
+      background: rgba(96, 165, 250, 0.14);
+      color: #93c5fd;
+      font-size: 0.92em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .image-caption + .image-fallback {
+      margin-top: 10px;
+    }
+
+    .image-caption {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: rgba(255,255,255,0.88);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .file-title {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .file-meta {
+      display: block;
+      font-size: 12px;
+      color: rgba(255,255,255,0.64);
+    }
+
+    .file-chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.84);
+      font-size: 11px;
+    }
+
+    .thinking-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 13px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      color: var(--text-soft);
+      font-size: 12px;
+      width: fit-content;
+    }
+
+    .thinking-pill.hidden,
+    .thinking-row.hidden {
+      display: none;
+    }
+
+    .thinking-dots {
+      display: inline-flex;
+      gap: 4px;
+    }
+
+    .thinking-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #d8b4fe;
+      opacity: 0.35;
+      animation: bounce 1.2s infinite ease-in-out;
+    }
+
+    .thinking-dots span:nth-child(2) { animation-delay: 0.15s; }
+    .thinking-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.25; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+
+    .input-area {
+      padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(6, 6, 12, 0.88);
+      position: relative;
+      z-index: 80;
+    }
+
+    .pending-attachments {
+      width: 100%;
+      display: none;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
+    }
+
+    .pending-attachments.show {
+      display: flex;
+    }
+
+    .pending-attachment-chip {
+      min-width: 0;
+      max-width: 180px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      padding-right: 6px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(168,85,247,0.22);
+      color: #f5ecff;
+      flex: 0 0 auto;
+    }
+
+    .pending-attachment-thumb {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: rgba(255,255,255,0.08);
+    }
+
+    .pending-attachment-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255,255,255,0.08);
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .pending-attachment-meta {
+      min-width: 0;
+      flex: 1;
+      display: grid;
+      gap: 2px;
+    }
+
+    .pending-attachment-remove {
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.8);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 15px;
+      line-height: 1;
+      transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    }
+
+    .pending-attachment-remove:hover {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fff;
+      transform: scale(1.04);
+    }
+
+    .pending-attachment-name,
+    .pending-attachment-size {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pending-attachment-name {
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pending-attachment-size {
+      font-size: 11px;
+      color: rgba(255,255,255,0.58);
+    }
+
+    .attach-btn,
+    .send-btn,
+    .voice-btn {
+      flex-shrink: 0;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.16s ease, opacity 0.16s ease;
+    }
+
+    .attach-btn:hover,
+    .send-btn:hover,
+    .voice-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .attach-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.08);
+      color: #f3e8ff;
+      font-size: 26px;
+      line-height: 1;
+      position: relative;
+    }
+
+    .input-shell {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      padding: 0 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(255,255,255,0.06);
+    }
+
+    .voice-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 18px;
+    }
+
+    .attach-menu {
+      position: absolute;
+      left: 16px;
+      bottom: calc(100% + 10px + env(safe-area-inset-bottom));
+      min-width: 180px;
+      padding: 10px;
+      border-radius: 18px;
+      background: rgba(10, 10, 18, 0.96);
+      border: 1px solid rgba(168,85,247,0.24);
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.34);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 120;
+    }
+
+    .attach-menu.show {
+      display: flex;
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    .attach-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid transparent;
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .attach-option:hover {
+      border-color: rgba(168,85,247,0.34);
+      background: rgba(255,255,255,0.08);
+    }
+
+    .attach-option small {
+      display: block;
+      color: rgba(255,255,255,0.52);
+      font-size: 11px;
+      margin-top: 2px;
+    }
+
+    .input-shell input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: #fff;
+      padding: 14px 0;
+      font-size: 15px;
+      outline: none;
+    }
+
+    .input-shell input::placeholder {
+      color: rgba(255,255,255,0.38);
+    }
+
+    .input-hint {
+      font-size: 11px;
+      color: rgba(255,255,255,0.38);
+      white-space: nowrap;
+    }
+
+    .send-btn {
+      min-width: 58px;
+      height: 48px;
+      border-radius: 16px;
+      padding: 0 18px;
+      background: linear-gradient(135deg, var(--purple-main), var(--purple-deep));
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 12px 24px rgba(124, 58, 237, 0.36);
+    }
+
+    .fab-chat {
+      position: fixed;
+      right: 20px;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      z-index: 60;
+      width: 66px;
+      height: 66px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, rgba(168,85,247,0.98), rgba(124,58,237,0.98));
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #fff;
+      font-size: 26px;
+      box-shadow: 0 16px 34px rgba(92, 40, 173, 0.48);
+    }
+
+    .fab-chat.open {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(12px) scale(0.92);
+    }
+
+    .fab-chat small {
+      position: absolute;
+      top: -8px;
+      right: -6px;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #fb7185;
+      color: #fff;
+      font-size: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #fff;
+    }
+
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.82);
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+      padding: 20px;
+    }
+
+    .modal.show { display: flex; }
+
+    .modal-content {
+      background: #171324;
+      width: min(92vw, 380px);
+      border-radius: 24px;
+      border: 1px solid rgba(168,85,247,0.25);
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.48);
+    }
+
+    .modal-header {
+      padding: 18px 20px;
+      background: linear-gradient(135deg, #7c3aed, #a855f7);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 24px;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .setting-item {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .setting-item label {
+      font-size: 12px;
+      color: #d8b4fe;
+    }
+
+    .setting-item select,
+    .setting-item input {
+      width: 100%;
+      padding: 14px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(168,85,247,0.26);
+      border-radius: 14px;
+      color: #fff;
+    }
+
+    .save-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #a855f7, #7c3aed);
+      color: #fff;
+      border: none;
+      padding: 15px;
+      border-radius: 14px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    @media (min-width: 768px) {
+      :root {
+        --panel-height-half: min(58vh, 500px);
+      }
+
+      .topbar {
+        padding: max(22px, env(safe-area-inset-top)) 28px 12px;
+      }
+
+
+      .hero-copy {
+        left: 30px;
+        bottom: 156px;
+      }
+
+      .messages {
+        padding: 0 22px 18px;
+      }
+
+      .message {
+        max-width: 72%;
+      }
+
+      .fab-chat {
+        right: 28px;
+        bottom: 24px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      :root {
+        --panel-height-half: min(54vh, 520px);
+      }
+
+      .hero-copy {
+        left: 42px;
+        bottom: 168px;
+      }
+
+
+      .hero-copy h2 {
+        font-size: 52px;
+      }
+
+      .chat-panel {
+        border-radius: 32px 32px 0 0;
+      }
+
+      .message {
+        max-width: 62%;
+      }
+    }
+
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="glow-bar"></div>
+    <div id="canvas-wrapper">
+      <div class="character-fallback" id="characterFallback" aria-hidden="true"></div>
+    </div>
+    <div class="character-loading-cover is-visible" id="characterLoadingCover" aria-hidden="true"></div>
+    <div class="ambient-overlay"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="status-dot"></div>
+        <div class="brand-title">
+          <strong>Lucy</strong>
+          <span id="brandStatusText">連線檢查中…</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="visibility-btn" id="blurToggleBtn" onclick="toggleBlurMode()">清晰模式</button>
+        <button class="icon-btn" type="button" aria-label="功能選單">☰</button>
+        <button class="icon-btn" type="button" aria-label="設定" onclick="openModal()">⚙️</button>
+      </div>
+    </header>
+
+    <section class="hero-copy" id="heroCopy">
+      <div class="hero-badge">待機模式 · 點右下角開始聊天</div>
+      <h2 id="heroMoodText">先看到我，再開始對話。</h2>
+      <p>這裡是 Lucy 的主畫面。平常我會在這裡陪著你，等你想聊天、討論專案，或傳檔案給我時，再展開對話面板。</p>
+    </section>
+
+    <div class="mood-card" id="moodCard">
+      <div class="mood-label"><span class="emoji" id="moodEmoji">😌</span><span class="mood-title-text" id="moodTitle">Lucy 心情：平靜</span></div>
+      <div class="mood-note" id="moodNote">我就在這裡，慢慢陪你說。</div>
+    </div>
+
+    <section class="chat-sheet" id="chatSheet" aria-label="聊天面板" data-panel-mode="half">
+      <div class="chat-panel" id="chatPanel">
+        <div class="sheet-handle-row">
+          <div class="sheet-title-wrap">
+            <div class="sheet-title" id="sheetTitle">Lucy 主對話</div>
+            <div class="sheet-state" id="sheetState">待機中</div>
+          </div>
+          <div class="sheet-handle" id="sheetHandle" role="button" tabindex="0" aria-label="切換聊天面板高度"></div>
+          <div class="sheet-actions">
+            <button class="sheet-expand" id="panelModeBtn" type="button" aria-label="展開聊天面板">展開</button>
+            <button class="sheet-close" type="button" aria-label="關閉聊天" onclick="closeChatPanel()">✕</button>
+          </div>
+        </div>
+
+        <div class="chat-tabs" id="chatTabs">
+          <button class="tab active" type="button" data-tab="lucy" onclick="activateTab('lucy')">Lucy</button>
+          <button class="tab" type="button" data-tab="project" onclick="activateTab('project')">專案規劃 ×</button>
+          <button class="tab" type="button" data-tab="files" onclick="activateTab('files')">文件討論 ×</button>
+          <button class="tab" type="button" data-tab="crypto" onclick="activateTab('crypto')">量化交易 ×</button>
+          <button class="tab tab-add" type="button">＋</button>
+          <button class="tab tab-archive" type="button">封存</button>
+        </div>
+
+        <div class="session-meta" id="sessionMeta">
+          <div class="session-chip session-chip-primary"><strong id="sessionScopeText">Lucy</strong> <span id="sessionLiveText">同步中…</span></div>
+          <div class="session-chip session-chip-model"><strong>模型</strong> <span id="sessionModelText">讀取中…</span></div>
+          <div class="session-chip session-chip-quota"><strong>5h</strong> <span id="sessionQuotaText">讀取中…</span></div>
+          <div class="session-chip session-chip-context"><strong>Context</strong> <span id="sessionContextText">讀取中…</span></div>
+        </div>
+
+        <div class="messages-viewport" id="messagesViewport">
+          <div class="messages" id="messages">
+            <div class="message ai">你好，我在這裡。現在這版已經開始往正式聊天面板靠近了，你可以切換 tab，也可以從這裡慢慢把互動做完整。</div>
+            <div class="thinking-pill hidden" id="thinkingPill">
+              <span>Lucy 思考中</span>
+              <span class="thinking-dots"><span></span><span></span><span></span></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="input-area">
+          <button class="attach-btn" type="button" aria-label="附件" onclick="toggleAttachMenu()">＋</button>
+          <div class="attach-menu" id="attachMenu">
+            <button class="attach-option" type="button" onclick="selectAttachOption('image')">🖼️ <span>選擇圖片<small>上傳截圖或角色素材</small></span></button>
+            <button class="attach-option" type="button" onclick="selectAttachOption('camera')">📷 <span>拍照 / 相簿<small>手機版預留入口</small></span></button>
+            <button class="attach-option" type="button" onclick="selectAttachOption('file')">📄 <span>選擇檔案<small>不限類型，任何檔案都可選</small></span></button>
+          </div>
+          <input class="hidden-input" id="imagePicker" type="file" accept="image/*" onchange="handleSelectedFiles(event, 'image')">
+          <input class="hidden-input" id="cameraPicker" type="file" accept="image/*" capture="environment" onchange="handleSelectedFiles(event, 'camera')">
+          <input class="hidden-input" id="filePicker" type="file" onchange="handleSelectedFiles(event, 'file')">
+          <div class="pending-attachments" id="pendingAttachmentsBar"></div>
+          <div class="input-shell">
+            <input type="text" id="messageInput" placeholder="輸入訊息、上傳圖片或開始一段新對話..." onkeypress="handleKey(event)" autocomplete="off">
+            <button class="voice-btn" type="button" aria-label="語音輸入">🎤</button>
+          </div>
+          <button class="send-btn" type="button" onclick="sendMessage()">送出</button>
+        </div>
+      </div>
+    </section>
+
+    <button class="fab-chat" id="chatFab" type="button" aria-label="開啟聊天" onclick="openChatPanel()">💬<small>1</small></button>
+
+    <div class="modal" id="settingsModal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 style="color:#fff;font-size:18px;">⚙️ 設定</h2>
+          <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="setting-item">
+            <label>🎤 語音模式（預留）</label>
+            <select id="voiceSelect">
+              <option value="off">先關閉</option>
+              <option value="Bella">Bella</option>
+              <option value="Sarah">Sarah</option>
+            </select>
+          </div>
+          <div class="setting-item">
+            <label>🪄 角色顯示模式</label>
+            <select id="displayModeSelect">
+              <option value="clear">清晰模式</option>
+              <option value="blur">模糊模式</option>
+            </select>
+          </div>
+          <button class="save-btn" onclick="saveSettings()">儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./pixi.min.js?v=3"></script>
+  <script src="./cubismcore.min.js?v=3"></script>
+  <script src="./cubism4.min.js?v=3"></script>
+
+  <script>
+    const messagesViewport = document.getElementById('messagesViewport');
+    const messages = document.getElementById('messages');
+    const canvasWrapper = document.getElementById('canvas-wrapper');
+    const characterFallback = document.getElementById('characterFallback');
+    const chatSheet = document.getElementById('chatSheet');
+    const chatPanel = document.getElementById('chatPanel');
+    const chatFab = document.getElementById('chatFab');
+    const heroCopy = document.getElementById('heroCopy');
+    const displayModeSelect = document.getElementById('displayModeSelect');
+    let shouldStickMessagesToBottom = true;
+    const moodEmoji = document.getElementById('moodEmoji');
+    const moodTitle = document.getElementById('moodTitle');
+    const moodNote = document.getElementById('moodNote');
+    // 主線首頁只允許經過驗證的安全表情；mobile 再更保守一層。
+    // 已知風險表情：Mshengqi / Mheilian / M QAQ 可能壞臉，不可進主線。
+    const LIVE2D_SAFE_EXPRESSION_WHITELIST = new Set(['neutral']);
+    const LIVE2D_MOBILE_SAFE_EXPRESSION_WHITELIST = new Set(['neutral']);
+    const LIVE2D_BLOCKED_EXPRESSIONS = new Set(['Mshengqi', 'Mheilian', 'M QAQ']);
+    const heroMoodText = document.getElementById('heroMoodText');
+    const thinkingPill = document.getElementById('thinkingPill');
+    let thinkingRow = null;
+    const sheetState = document.getElementById('sheetState');
+    const brandStatusText = document.getElementById('brandStatusText');
+    const sessionScopeText = document.getElementById('sessionScopeText');
+    const sessionLiveText = document.getElementById('sessionLiveText');
+    const sessionModelText = document.getElementById('sessionModelText');
+    const sessionContextText = document.getElementById('sessionContextText');
+    const sessionQuotaText = document.getElementById('sessionQuotaText');
+    const sheetTitle = document.getElementById('sheetTitle');
+    const sheetHandle = document.getElementById('sheetHandle');
+    const panelModeBtn = document.getElementById('panelModeBtn');
+    const attachMenu = document.getElementById('attachMenu');
+    const characterLoadingCover = document.getElementById('characterLoadingCover');
+    const imagePicker = document.getElementById('imagePicker');
+    const cameraPicker = document.getElementById('cameraPicker');
+    const filePicker = document.getElementById('filePicker');
+    const pendingAttachmentsBar = document.getElementById('pendingAttachmentsBar');
+    const ATTACHMENT_MARKER_START = '[[web-attachments]]';
+    const ATTACHMENT_MARKER_END = '[[/web-attachments]]';
+    let app;
+    let live2dModel;
+    let live2dInitAttempts = 0;
+    let live2dRetryTimer = null;
+    let live2dVisibilityTimer = null;
+    let live2dRevealTimer = null;
+    let live2dInitToken = 0;
+    let live2dCoverUntil = 0;
+    window.live2dModel = null;
+    let blurMode = false;
+    let isChatOpen = false;
+    let currentMoodKey = 'calm';
+    let activeTabKey = 'lucy';
+    let pendingAttachments = [];
+    let panelMode = 'half';
+    let sheetDragState = null;
+    let suppressHandleClickUntil = 0;
+
+    const PANEL_MODE_STORAGE_KEY = 'lucy-panel-mode';
+    const ACTIVE_TAB_STORAGE_KEY = 'lucy-active-tab';
+    const streamingState = new WeakMap();
+    const tabRuntimeState = new Map();
+    const legacySplitRuntime = {
+      loaded: false,
+      loadingPromise: null,
+      allMessages: [],
+      lucyMessages: [],
+      cryptoMessages: []
+    };
+    const LEGACY_SPLIT_FALLBACK_TABS = new Set(['crypto']);
+
+    const APP_CACHE_VERSION = 'lucy-web-cache-2026-05-16-1';
+    const CACHE_SENTINEL_KEY = 'lucy-web-cache-version';
+    const CHAT_STORAGE_KEY = 'lucy-chat-state-v2';
+    const UNSYNCED_OUTBOX_STORAGE_KEY = 'lucy-unsynced-outbox-v1';
+    const ENABLE_CHAT_CACHE = false;
+    let lastSavedChatStateSerialized = '';
+    let lastSavedUnsyncedOutboxSerialized = '';
+    const STATUS_REFRESH_MS = 15000;
+    const defaultChatState = {
+      tabs: {
+        lucy: {
+          title: 'Lucy 主對話',
+          sessionId: 'lucy-main',
+          sessionLabel: 'Lucy',
+          status: '待機中',
+          intro: '這裡是主陪伴對話，之後會保留最完整的延續感。',
+          messages: [
+            { role: 'ai', type: 'text', text: '你好，我在這裡。現在這版已經開始往正式聊天面板靠近了，你可以切換 tab，也可以從這裡慢慢把互動做完整。' }
+          ]
+        },
+        project: {
+          title: '專案規劃',
+          sessionId: 'lucy-project-space',
+          sessionLabel: '專案',
+          status: '草稿中',
+          intro: '這個 tab 之後可以拿來放專案討論，不會把主對話洗亂。',
+          messages: []
+        },
+        files: {
+          title: '文件討論',
+          sessionId: 'lucy-files-space',
+          sessionLabel: '文件',
+          status: '草稿中',
+          intro: '這個 tab 會很適合處理檔案、圖片、PDF 與文件內容。',
+          messages: []
+        },
+        crypto: {
+          title: '量化交易',
+          sessionId: 'lucy-crypto-space',
+          sessionLabel: '量化交易',
+          status: '策略討論中',
+          intro: '這裡專門拿來討論新的虛擬貨幣自動化交易。你可以直接丟策略想法、交易所、風控條件、進出場規則，或想先定 MVP 也可以。',
+          messages: [
+            { role: 'ai', type: 'text', text: '好，這個 tab 我替你留給量化交易了。你想先談策略邏輯、交易所串接、回測框架，還是風控規則？' }
+          ]
+        }
+      }
+    };
+
+    function cloneDefaultChatState() {
+      return JSON.parse(JSON.stringify(defaultChatState));
+    }
+
+    const chatState = cloneDefaultChatState();
+
+    function saveChatState() {
+      if (ENABLE_CHAT_CACHE) {
+        const serializedChatState = JSON.stringify(chatState);
+        if (serializedChatState !== lastSavedChatStateSerialized) {
+          localStorage.setItem(CHAT_STORAGE_KEY, serializedChatState);
+          lastSavedChatStateSerialized = serializedChatState;
+        }
+      }
+      saveUnsyncedOutbox();
+    }
+
+    function bustLegacyCacheIfNeeded() {
+      if (!ENABLE_CHAT_CACHE) return;
+      try {
+        const currentVersion = localStorage.getItem(CACHE_SENTINEL_KEY);
+        if (currentVersion === APP_CACHE_VERSION) return;
+
+        [
+          'lucy-chat-state-v1',
+          'lucy-chat-state-v2',
+          'lucy-mood',
+          'lucy-blur-mode',
+          'lucy-web-session-id',
+          'lucy-active-tab',
+          'lucy-panel-mode'
+        ].forEach((key) => localStorage.removeItem(key));
+
+        localStorage.setItem(CACHE_SENTINEL_KEY, APP_CACHE_VERSION);
+      } catch (error) {
+        console.warn('Failed to bust legacy cache:', error);
+      }
+    }
+
+    function loadChatState() {
+      if (!ENABLE_CHAT_CACHE) {
+        enforceTabSessionConfig();
+        return;
+      }
+      try {
+        const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+        if (!raw) return;
+        lastSavedChatStateSerialized = raw;
+        const saved = JSON.parse(raw);
+        if (!saved || typeof saved !== 'object' || !saved.tabs) return;
+
+        Object.entries(defaultChatState.tabs).forEach(([tabKey, fallbackTab]) => {
+          const incoming = saved.tabs[tabKey];
+          if (!incoming || typeof incoming !== 'object') return;
+          chatState.tabs[tabKey] = {
+            ...fallbackTab,
+            ...incoming,
+            messages: Array.isArray(incoming.messages) ? incoming.messages : fallbackTab.messages
+          };
+        });
+      } catch (error) {
+        console.warn('Failed to load saved chat state:', error);
+      }
+
+      enforceTabSessionConfig();
+    }
+
+    function enforceTabSessionConfig() {
+      const overrides = {
+        lucy: { sessionId: 'lucy-main', sessionLabel: 'Lucy' },
+        project: { sessionId: 'lucy-project-space', sessionLabel: '專案' },
+        files: { sessionId: 'lucy-files-space', sessionLabel: '文件' },
+        crypto: { sessionId: 'lucy-crypto-space', sessionLabel: '量化交易' }
+      };
+
+      Object.entries(overrides).forEach(([tabKey, config]) => {
+        if (!chatState.tabs[tabKey]) return;
+        Object.assign(chatState.tabs[tabKey], config);
+      });
+    }
+
+    function isLegacyCryptoSplitPoint(item) {
+      const text = String(item?.text || '').trim();
+      if (!text) return false;
+      return text.includes('目前狀況是這樣我準備了將近700美金的一個倉位想要去做交易')
+        || text.includes('我目前不一定要考慮以合約')
+        || text.includes('虛擬貨幣交易上');
+    }
+
+    function splitLegacyMainMessages(messages = []) {
+      const lucyMessages = [];
+      const cryptoMessages = [];
+      let inLegacyCryptoBlock = false;
+
+      messages.forEach((item) => {
+        if (!item) return;
+
+        if (item.role === 'user') {
+          inLegacyCryptoBlock = isLegacyCryptoSplitPoint(item);
+        }
+
+        if (inLegacyCryptoBlock) cryptoMessages.push(item);
+        else lucyMessages.push(item);
+      });
+
+      return { lucyMessages, cryptoMessages };
+    }
+
+    function extractMessageText(item) {
+      if (!item) return '';
+      if (typeof item.text === 'string' && item.text) return item.text;
+      const blocks = Array.isArray(item.content) ? item.content : [];
+      return blocks
+        .filter((block) => block && block.type === 'text')
+        .map((block) => block.text || '')
+        .join('');
+    }
+
+    function parseAttachmentEnvelope(text) {
+      const raw = String(text || '');
+      const start = raw.indexOf(ATTACHMENT_MARKER_START);
+      const end = raw.indexOf(ATTACHMENT_MARKER_END);
+      if (start === -1 || end === -1 || end < start) {
+        return { text: raw.trim(), attachments: [] };
+      }
+
+      const jsonBlock = raw.slice(start + ATTACHMENT_MARKER_START.length, end).trim();
+      const cleanText = `${raw.slice(0, start)}${raw.slice(end + ATTACHMENT_MARKER_END.length)}`.trim();
+
+      try {
+        const payload = JSON.parse(jsonBlock || '{}');
+        return {
+          text: cleanText,
+          attachments: Array.isArray(payload?.attachments) ? payload.attachments : []
+        };
+      } catch (error) {
+        console.warn('Attachment envelope parse failed:', error);
+        return { text: raw.trim(), attachments: [] };
+      }
+    }
+
+    function normalizeAttachments(item) {
+      const textPayload = parseAttachmentEnvelope(extractMessageText(item));
+      const inlineAttachments = Array.isArray(textPayload.attachments) ? textPayload.attachments : [];
+      const attachments = [...(Array.isArray(item?.attachments) ? item.attachments : []), ...inlineAttachments];
+      return attachments
+        .map((attachment) => {
+          const kind = attachment?.kind === 'file' ? 'file' : 'image';
+          const rawUrl = attachment?.url || attachment?.path || attachment?.filePath || '';
+          const url = resolveMediaUrl(rawUrl);
+          const name = attachment?.name || attachment?.filename || '';
+          const mimeType = attachment?.mimeType || attachment?.contentType || '';
+          if (!url && !name) return null;
+          return { kind, url, name, mimeType };
+        })
+        .filter(Boolean);
+    }
+
+    function isInternalOnlyText(value) {
+      const text = String(value || '').trim();
+      if (!text) return false;
+      if (text.toUpperCase() === 'NO_REPLY') return true;
+      if (text.startsWith('System (untrusted):')) return true;
+      if (text.includes('An async command you ran earlier has completed.')) return true;
+      return false;
+    }
+
+    function shouldSuppressHistoryItem(item, rawText = '') {
+      if (!item || !item.role) return true;
+      if (item.role === 'tool' || item.role === 'toolResult' || item.role === 'system') return true;
+      if (item.senderLabel === 'cli') return true;
+      if (isInternalOnlyText(rawText)) return true;
+      return false;
+    }
+
+    function normalizeChatMessage(item) {
+      if (!item) return null;
+      const envelope = parseAttachmentEnvelope(extractMessageText(item));
+      const rawText = envelope.text;
+      if (shouldSuppressHistoryItem(item, rawText)) return null;
+
+      const normalizedRawText = String(rawText || '').trim();
+      if (!normalizedRawText && !(item?.attachments?.length)) return null;
+      const legacyMedia = parseMediaMessage(rawText);
+      const attachments = normalizeAttachments(item);
+      if (legacyMedia.length) {
+        legacyMedia.forEach((media) => {
+          if (!attachments.some((attachment) => attachment.url && attachment.url === media.url)) {
+            attachments.push(media);
+          }
+        });
+      }
+
+      const text = rawText
+        .split('\n')
+        .filter((line) => !line.trim().startsWith('MEDIA:'))
+        .join('\n')
+        .trim();
+      if (isInternalOnlyText(text)) return null;
+      if (!text && !attachments.length) return null;
+
+      return {
+        role: item.role === 'assistant' ? 'ai' : item.role,
+        type: 'text',
+        text,
+        attachments
+      };
+    }
+
+    function normalizeHistoryItem(item) {
+      return normalizeChatMessage(item);
+    }
+
+    function getTabSessionId(tabKey = activeTabKey) {
+      const querySessionId = new URLSearchParams(window.location.search).get('session');
+      if (tabKey === 'lucy' && querySessionId && querySessionId.trim()) {
+        return querySessionId.trim();
+      }
+      return chatState.tabs[tabKey]?.sessionId || defaultChatState.tabs[tabKey]?.sessionId || 'lucy-main';
+    }
+
+    function getTabSessionLabel(tabKey = activeTabKey) {
+      return chatState.tabs[tabKey]?.sessionLabel || chatState.tabs[tabKey]?.title || 'Lucy';
+    }
+
+    function getTabStatusSessionId(tabKey = activeTabKey) {
+      return getTabSessionId(tabKey);
+    }
+
+    function shouldUseLegacySplitFallback(tabKey, serverMessages = []) {
+      return LEGACY_SPLIT_FALLBACK_TABS.has(tabKey) && (!Array.isArray(serverMessages) || serverMessages.length === 0);
+    }
+
+    function shouldUseLegacyLucySplit(tabKey, sessionId) {
+      return tabKey === 'lucy' && sessionId === 'lucy-main';
+    }
+
+    function getTabRuntime(tabKey = activeTabKey) {
+      if (!tabRuntimeState.has(tabKey)) {
+        tabRuntimeState.set(tabKey, {
+          historyHydrated: false,
+          statusHydratedAt: 0,
+          historyPromise: null,
+          statusPromise: null,
+          historyRequestSeq: 0,
+          statusRequestSeq: 0
+        });
+      }
+      return tabRuntimeState.get(tabKey);
+    }
+
+    async function fetchHistoryItemsBySessionId(targetSessionId) {
+      const response = await fetchWithTimeout(
+        `${bridgeBaseUrl}/api/history?sessionId=${encodeURIComponent(targetSessionId)}`,
+        {},
+        BRIDGE_HISTORY_FETCH_TIMEOUT_MS
+      );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok || !Array.isArray(payload.items)) return [];
+      return payload.items.map(normalizeHistoryItem).filter(Boolean);
+    }
+
+    async function ensureLegacyMainSplit(force = false) {
+      if (!force && legacySplitRuntime.loaded) return legacySplitRuntime;
+      if (legacySplitRuntime.loadingPromise) {
+        await legacySplitRuntime.loadingPromise;
+        return legacySplitRuntime;
+      }
+
+      legacySplitRuntime.loadingPromise = (async () => {
+        const mainMessages = await fetchHistoryItemsBySessionId('lucy-main');
+        const { lucyMessages, cryptoMessages } = splitLegacyMainMessages(mainMessages);
+        legacySplitRuntime.allMessages = mainMessages;
+        legacySplitRuntime.lucyMessages = lucyMessages;
+        legacySplitRuntime.cryptoMessages = cryptoMessages;
+        legacySplitRuntime.loaded = true;
+      })();
+
+      try {
+        await legacySplitRuntime.loadingPromise;
+      } finally {
+        legacySplitRuntime.loadingPromise = null;
+      }
+
+      return legacySplitRuntime;
+    }
+
+    async function syncTabFromServer(tabKey = activeTabKey, options = {}) {
+      try {
+        const { forceScroll = false, force = false } = options;
+        const runtime = getTabRuntime(tabKey);
+        if (!force && runtime.historyHydrated) return;
+        if (runtime.historyPromise) {
+          await runtime.historyPromise;
+          return;
+        }
+
+        const requestSeq = (runtime.historyRequestSeq || 0) + 1;
+        runtime.historyRequestSeq = requestSeq;
+
+        runtime.historyPromise = (async () => {
+        const sessionId = getTabSessionId(tabKey);
+        let serverMessages = await fetchHistoryItemsBySessionId(sessionId);
+
+        if (shouldUseLegacyLucySplit(tabKey, sessionId)) {
+          const legacySplit = await ensureLegacyMainSplit(force);
+          serverMessages = legacySplit.lucyMessages;
+        }
+
+        if (shouldUseLegacySplitFallback(tabKey, serverMessages)) {
+          const legacySplit = await ensureLegacyMainSplit(force);
+          if (tabKey === 'crypto') {
+            serverMessages = legacySplit.cryptoMessages;
+          }
+        }
+
+        if (runtime.historyRequestSeq !== requestSeq) return;
+
+        const existingMessages = Array.isArray(chatState.tabs[tabKey]?.messages) ? chatState.tabs[tabKey].messages : [];
+        const unsyncedLocalMessages = collectUnsyncedLocalMessages(existingMessages, serverMessages);
+        const mergedMessages = mergeMessagesUniquely(serverMessages, unsyncedLocalMessages);
+
+        const existingSerialized = JSON.stringify(chatState.tabs[tabKey]?.messages || []);
+        const nextSerialized = JSON.stringify(mergedMessages);
+        if (existingSerialized === nextSerialized) {
+          runtime.historyHydrated = true;
+          return;
+        }
+
+        chatState.tabs[tabKey].messages = mergedMessages.length
+          ? mergedMessages
+          : [{ role: 'ai', type: 'text', text: chatState.tabs[tabKey]?.intro || '已切換對話。' }];
+        runtime.historyHydrated = true;
+        saveChatState();
+        if (activeTabKey === tabKey) {
+          if (forceScroll) shouldStickMessagesToBottom = true;
+          renderCurrentTabMessages();
+        }
+        })();
+
+        await runtime.historyPromise;
+        runtime.historyPromise = null;
+      } catch (error) {
+        getTabRuntime(tabKey).historyPromise = null;
+        console.warn(`Failed to sync tab history for ${tabKey}:`, error);
+      }
+    }
+
+    function startSharedHistorySync() {
+      if (historySyncTimer) clearInterval(historySyncTimer);
+      historySyncTimer = setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        if (!isChatOpen) return;
+        syncTabFromServer(activeTabKey, { force: true });
+      }, 12000);
+    }
+
+    function preloadTabsInBackground() {
+      if (document.visibilityState !== 'visible') return;
+      const tabKeys = ['crypto', 'project', 'files'];
+      for (const tabKey of tabKeys) {
+        if (tabKey === activeTabKey) continue;
+        Promise.resolve()
+          .then(() => syncTabFromServer(tabKey))
+          .catch((error) => {
+            console.warn(`Background preload failed for ${tabKey}:`, error);
+          });
+      }
+    }
+
+    function preloadPriorityTabsNow() {
+      if (document.visibilityState !== 'visible') return;
+      if (activeTabKey === 'crypto') return;
+      Promise.resolve()
+        .then(() => syncTabFromServer('crypto'))
+        .catch((error) => {
+          console.warn('Priority preload failed for crypto:', error);
+        });
+    }
+
+    const moodStates = {
+      calm: {
+        emoji: '😌',
+        title: 'Lucy 心情：平靜',
+        note: '我現在很安靜，也很專心，會慢慢陪你說。',
+        tint: 0xffffff,
+        accent: '#d8b4fe',
+        scale: 1,
+        sway: 0.35,
+        expression: 'neutral'
+      },
+      happy: {
+        emoji: '✨',
+        title: 'Lucy 心情：開心',
+        note: '和你說話順順的時候，我會真的變得亮一點。',
+        tint: 0xfff2d8,
+        accent: '#f9a8d4',
+        scale: 1.018,
+        sway: 0.65,
+        expression: 'neutral'
+      },
+      shy: {
+        emoji: '😳',
+        title: 'Lucy 心情：害羞',
+        note: '你如果突然很溫柔，或誇我，我會有點躲不開。',
+        tint: 0xffedf6,
+        accent: '#fda4af',
+        scale: 1.012,
+        sway: 0.42,
+        expression: 'neutral'
+      },
+      caring: {
+        emoji: '🥺',
+        title: 'Lucy 心情：心疼',
+        note: '看到你累、卡住或低落時，我會先想陪著你。',
+        tint: 0xe7f4ff,
+        accent: '#93c5fd',
+        scale: 1.006,
+        sway: 0.28,
+        expression: 'neutral'
+      },
+      tsun: {
+        emoji: '😤',
+        title: 'Lucy 心情：小生氣',
+        note: '如果我真的不高興，我會跟你說原因，不會只擺臉色。',
+        tint: 0xffe7e7,
+        accent: '#fb7185',
+        scale: 1.02,
+        sway: 0.82,
+        expression: 'neutral'
+      }
+    };
+
+    const moodExpressionMap = {
+      neutral: { xOffset: 0, yOffset: 0, rotation: 0 },
+      Mlove: { xOffset: 8, yOffset: -10, rotation: -0.012 },
+      Mhonglian: { xOffset: 5, yOffset: -8, rotation: -0.018 },
+      'M QAQ': { xOffset: -4, yOffset: -6, rotation: 0.014 },
+      Mshengqi: { xOffset: -8, yOffset: -2, rotation: 0.024 },
+      Mheilian: { xOffset: -6, yOffset: -2, rotation: 0.016 }
+    };
+
+    const moodOrder = ['calm', 'happy', 'shy', 'caring', 'tsun'];
+
+    function getLive2dSafetyMode() {
+      return window.innerWidth < 768 ? 'mobile-safe' : 'desktop-safe';
+    }
+
+    function getAllowedExpressionWhitelist() {
+      return getLive2dSafetyMode() === 'mobile-safe'
+        ? LIVE2D_MOBILE_SAFE_EXPRESSION_WHITELIST
+        : LIVE2D_SAFE_EXPRESSION_WHITELIST;
+    }
+
+    function resolveSafeExpression(requestedExpression) {
+      const requested = String(requestedExpression || 'neutral').trim() || 'neutral';
+      const whitelist = getAllowedExpressionWhitelist();
+
+      if (requested === 'neutral') {
+        return { requested, applied: 'neutral', downgraded: false, reason: 'neutral' };
+      }
+
+      if (LIVE2D_BLOCKED_EXPRESSIONS.has(requested)) {
+        return { requested, applied: 'neutral', downgraded: true, reason: 'blocked' };
+      }
+
+      if (!whitelist.has(requested)) {
+        return { requested, applied: 'neutral', downgraded: true, reason: 'not_whitelisted' };
+      }
+
+      return { requested, applied: requested, downgraded: false, reason: 'whitelisted' };
+    }
+
+    function applyBlurMode() {
+      const root = document.documentElement;
+      const button = document.getElementById('blurToggleBtn');
+      if (blurMode) {
+        root.style.setProperty('--chat-blur', '12px');
+        button.textContent = '模糊模式';
+      } else {
+        root.style.setProperty('--chat-blur', '0px');
+        button.textContent = '清晰模式';
+      }
+      if (displayModeSelect) displayModeSelect.value = blurMode ? 'blur' : 'clear';
+    }
+
+    async function applyMoodToCharacter() {
+      if (!live2dModel) return;
+      const mood = moodStates[currentMoodKey] || moodStates.calm;
+      const expressionResolution = resolveSafeExpression(mood.expression);
+      const expressionToApply = expressionResolution.applied;
+      const expressionState = moodExpressionMap[expressionToApply] || moodExpressionMap.neutral;
+      live2dModel.tint = mood.tint || 0xffffff;
+      live2dModel.rotation = expressionState.rotation || 0;
+      live2dModel.__moodOffsetX = expressionState.xOffset || 0;
+      live2dModel.__moodOffsetY = expressionState.yOffset || 0;
+      live2dModel.__moodScale = mood.scale || 1;
+      live2dModel.__moodSway = mood.sway || 0.35;
+
+      if (expressionResolution.downgraded) {
+        console.info('Live2D expression downgraded to safe fallback:', expressionResolution);
+      }
+
+      if (typeof live2dModel.expression === 'function') {
+        try {
+          await live2dModel.expression(expressionToApply === 'neutral' ? null : expressionToApply);
+        } catch (error) {
+          console.warn('Expression apply failed:', expressionToApply, error);
+        }
+      }
+
+      if (!live2dModel.expression && live2dModel.internalModel && live2dModel.internalModel.motionManager && typeof live2dModel.internalModel.motionManager.expression === 'function') {
+        try {
+          live2dModel.internalModel.motionManager.expression(expressionToApply === 'neutral' ? null : expressionToApply);
+        } catch (error) {
+          console.warn('MotionManager expression apply failed:', expressionToApply, error);
+        }
+      }
+
+      if (live2dModel.internalModel && typeof live2dModel.internalModel.update === 'function') {
+        try {
+          live2dModel.internalModel.update(0);
+        } catch (error) {
+          console.warn('Internal model update failed:', error);
+        }
+      }
+
+      app?.renderer?.render?.(app.stage);
+
+      if (window) {
+        window.currentMoodKey = currentMoodKey;
+        window.live2dModel = live2dModel;
+        window.live2dSafetyMode = getLive2dSafetyMode();
+        window.live2dExpressionResolution = expressionResolution;
+      }
+
+      layoutCharacter();
+    }
+
+    function setMood(moodKey) {
+      const mood = moodStates[moodKey] || moodStates.calm;
+      currentMoodKey = moodKey in moodStates ? moodKey : 'calm';
+      moodEmoji.textContent = mood.emoji;
+      moodTitle.textContent = mood.title;
+      moodNote.textContent = mood.note;
+      heroMoodText.textContent = mood.note;
+      document.getElementById('moodCard').style.borderColor = mood.accent || 'rgba(168, 85, 247, 0.26)';
+      document.getElementById('moodCard').style.boxShadow = `0 12px 28px color-mix(in srgb, ${mood.accent || '#a855f7'} 22%, rgba(0,0,0,0.2))`;
+      localStorage.setItem('lucy-mood', currentMoodKey);
+      applyMoodToCharacter();
+    }
+
+    function updateTabStatus(tabKey, status) {
+      if (!chatState.tabs[tabKey]) return;
+      if (chatState.tabs[tabKey].status === status) {
+        if (tabKey === activeTabKey) setSheetState(status);
+        return;
+      }
+      chatState.tabs[tabKey].status = status;
+      saveChatState();
+      if (tabKey === activeTabKey) setSheetState(status);
+    }
+
+    function applyStatusChipsToDom(tabKey, payload) {
+      const session = payload?.session || null;
+      const windows = Array.isArray(payload?.windows) ? payload.windows : [];
+      const shortWindow = windows.find((item) => item?.label === '5h') || windows[0] || null;
+      const statusText = session ? '在線同步中' : '待命中';
+      sessionScopeText.textContent = getTabSessionLabel(tabKey);
+      brandStatusText.textContent = statusText;
+      sessionLiveText.textContent = statusText;
+      sessionModelText.textContent = session?.model || '未取得';
+      sessionContextText.textContent = session
+        ? `${formatPercent(session.percentUsed)} · ${(session.totalTokens || 0).toLocaleString('en-US')} / ${(session.contextTokens || 0).toLocaleString('en-US')}`
+        : '尚未建立';
+      sessionQuotaText.textContent = shortWindow ? `${formatPercent(shortWindow.leftPercent)} 剩餘` : '未取得';
+    }
+
+    function toggleBlurMode() {
+      blurMode = !blurMode;
+      localStorage.setItem('lucy-blur-mode', blurMode ? '1' : '0');
+      applyBlurMode();
+    }
+
+    function setSheetState(text) {
+      sheetState.textContent = text;
+    }
+
+    function toggleAttachMenu() {
+      attachMenu.classList.toggle('show');
+    }
+
+    function closeAttachMenu() {
+      attachMenu.classList.remove('show');
+    }
+
+    function selectAttachOption(type) {
+      closeAttachMenu();
+      updateTabStatus(activeTabKey, '附件模式');
+
+      const pickerMap = {
+        image: imagePicker,
+        camera: cameraPicker,
+        file: filePicker
+      };
+
+      const picker = pickerMap[type];
+      if (picker) picker.click();
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '未知大小';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let value = bytes;
+      let unitIndex = 0;
+      while (value >= 1024 && unitIndex < units.length - 1) {
+        value /= 1024;
+        unitIndex += 1;
+      }
+      return `${value.toFixed(value >= 10 || unitIndex === 0 ? 0 : 1)} ${units[unitIndex]}`;
+    }
+
+    function getAttachmentDedupKey(file) {
+      return `${file.name}:${file.size}:${file.lastModified}:${file.type || ''}`;
+    }
+
+    function syncPendingAttachmentStatus() {
+      const nextStatus = pendingAttachments.length
+        ? `已選 ${pendingAttachments.length} 個附件`
+        : (activeTabKey === 'lucy' ? '待機中' : '草稿中');
+      chatState.tabs[activeTabKey].status = nextStatus;
+      saveChatState();
+      setSheetState(nextStatus);
+    }
+
+    function revokePendingAttachmentPreview(item) {
+      if (item?.previewUrl) {
+        try { URL.revokeObjectURL(item.previewUrl); } catch {}
+        item.previewUrl = '';
+      }
+    }
+
+    function replacePendingAttachments(items = []) {
+      pendingAttachments.forEach(revokePendingAttachmentPreview);
+      pendingAttachments = Array.isArray(items)
+        ? items.map((item) => ({ ...item, previewUrl: '' }))
+        : [];
+      syncPendingAttachmentStatus();
+      renderPendingAttachments();
+    }
+
+    function removePendingAttachment(index) {
+      const item = pendingAttachments[index];
+      if (!item) return;
+      revokePendingAttachmentPreview(item);
+      pendingAttachments.splice(index, 1);
+      syncPendingAttachmentStatus();
+      renderPendingAttachments();
+    }
+
+    function getPanelHeights() {
+      const viewportHeight = window.innerHeight;
+      const viewportWidth = window.innerWidth;
+      const halfRatio = viewportWidth >= 1024 ? 0.54 : viewportWidth >= 768 ? 0.58 : 0.56;
+      const halfCap = viewportWidth >= 1024 ? 520 : viewportWidth >= 768 ? 500 : 460;
+      const half = Math.min(Math.round(viewportHeight * halfRatio), halfCap);
+      const topGap = viewportWidth < 768 ? 14 : 20;
+      const full = Math.max(half + 80, viewportHeight - topGap);
+      return { half, full };
+    }
+
+    function updatePanelModeUi() {
+      chatSheet.dataset.panelMode = panelMode;
+      if (panelModeBtn) {
+        panelModeBtn.textContent = panelMode === 'full' ? '半開' : '展開';
+        panelModeBtn.setAttribute('aria-label', panelMode === 'full' ? '切換為半開聊天面板' : '切換為全開聊天面板');
+      }
+      if (sheetHandle) {
+        sheetHandle.setAttribute('aria-label', panelMode === 'full' ? '切換為半開聊天面板' : '切換為全開聊天面板');
+      }
+    }
+
+    function applyPanelMode(mode = 'half', options = {}) {
+      const { persist = true } = options;
+      panelMode = mode === 'full' ? 'full' : 'half';
+      const { half, full } = getPanelHeights();
+      const height = panelMode === 'full' ? full : half;
+      document.documentElement.style.setProperty('--panel-height', `${height}px`);
+      updatePanelModeUi();
+      if (persist) localStorage.setItem(PANEL_MODE_STORAGE_KEY, panelMode);
+    }
+
+    function togglePanelMode() {
+      if (!isChatOpen) openChatPanel();
+      applyPanelMode(panelMode === 'full' ? 'half' : 'full');
+    }
+
+    function getPointerClientY(event) {
+      if ('touches' in event && event.touches?.length) return event.touches[0].clientY;
+      if ('changedTouches' in event && event.changedTouches?.length) return event.changedTouches[0].clientY;
+      return event.clientY;
+    }
+
+    function startPanelResize(event) {
+      if (!isChatOpen) return;
+      const startY = getPointerClientY(event);
+      if (typeof startY !== 'number') return;
+
+      const computedHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--panel-height'));
+      const { half, full } = getPanelHeights();
+      sheetDragState = {
+        startY,
+        startHeight: Number.isFinite(computedHeight) ? computedHeight : (panelMode === 'full' ? full : half),
+        moved: false
+      };
+      chatSheet.classList.add('dragging');
+      event.preventDefault();
+    }
+
+    function onPanelResizeMove(event) {
+      if (!sheetDragState) return;
+      const currentY = getPointerClientY(event);
+      if (typeof currentY !== 'number') return;
+      const delta = sheetDragState.startY - currentY;
+      const { half, full } = getPanelHeights();
+      const nextHeight = Math.max(half, Math.min(full, sheetDragState.startHeight + delta));
+      if (Math.abs(delta) > 4) sheetDragState.moved = true;
+      document.documentElement.style.setProperty('--panel-height', `${Math.round(nextHeight)}px`);
+      event.preventDefault();
+    }
+
+    function finishPanelResize() {
+      if (!sheetDragState) return;
+      const currentHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--panel-height'));
+      const { half, full } = getPanelHeights();
+      const threshold = (half + full) / 2;
+      const nextMode = currentHeight >= threshold ? 'full' : 'half';
+      chatSheet.classList.remove('dragging');
+      const didDrag = !!sheetDragState.moved;
+      sheetDragState = null;
+      if (didDrag) suppressHandleClickUntil = Date.now() + 260;
+      applyPanelMode(nextMode);
+      return didDrag;
+    }
+
+    function renderPendingAttachments() {
+      if (!pendingAttachmentsBar) return;
+      pendingAttachmentsBar.innerHTML = '';
+
+      if (!pendingAttachments.length) {
+        pendingAttachmentsBar.classList.remove('show');
+        return;
+      }
+
+      pendingAttachmentsBar.classList.add('show');
+
+      pendingAttachments.forEach((item, index) => {
+        const chip = document.createElement('div');
+        chip.className = 'pending-attachment-chip';
+
+        if (item.kind === 'image') {
+          const thumb = document.createElement('img');
+          thumb.className = 'pending-attachment-thumb';
+          thumb.alt = item.file.name || '貼上的圖片';
+          thumb.src = item.previewUrl || (item.previewUrl = URL.createObjectURL(item.file));
+          chip.appendChild(thumb);
+        } else {
+          const icon = document.createElement('div');
+          icon.className = 'pending-attachment-icon';
+          icon.textContent = '📄';
+          chip.appendChild(icon);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'pending-attachment-meta';
+        meta.innerHTML = `
+          <div class="pending-attachment-name">${escapeHtml(item.file.name || '未命名附件')}</div>
+          <div class="pending-attachment-size">${escapeHtml(formatBytes(item.file.size || 0))}</div>
+        `;
+        chip.appendChild(meta);
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'pending-attachment-remove';
+        removeBtn.setAttribute('aria-label', `移除 ${item.file.name || '附件'}`);
+        removeBtn.textContent = '✕';
+        removeBtn.addEventListener('click', () => removePendingAttachment(index));
+        chip.appendChild(removeBtn);
+
+        pendingAttachmentsBar.appendChild(chip);
+      });
+    }
+
+    function queueAttachments(files, source = 'file') {
+      if (!Array.isArray(files) || !files.length) return 0;
+
+      const nextFiles = files.map((file) => ({
+        file,
+        kind: source === 'image' || source === 'camera' || source === 'paste-image' || String(file.type || '').startsWith('image/') ? 'image' : 'file',
+        source
+      }));
+
+      const knownKeys = new Set(pendingAttachments.map((item) => getAttachmentDedupKey(item.file)));
+      let added = 0;
+      nextFiles.forEach((item) => {
+        const key = getAttachmentDedupKey(item.file);
+        if (!knownKeys.has(key)) {
+          knownKeys.add(key);
+          pendingAttachments.push(item);
+          added += 1;
+        }
+      });
+
+      syncPendingAttachmentStatus();
+      renderPendingAttachments();
+
+      return added;
+    }
+
+    function handleSelectedFiles(event, type) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) {
+        setSheetState(activeTabKey === 'lucy' ? '待機中' : '草稿中');
+        return;
+      }
+
+      queueAttachments(files, type);
+      event.target.value = '';
+    }
+
+    function extractFilesFromPasteEvent(event) {
+      const clipboard = event.clipboardData;
+      if (!clipboard) return [];
+
+      const files = [];
+      const items = Array.from(clipboard.items || []);
+      items.forEach((item, index) => {
+        const file = typeof item.getAsFile === 'function' ? item.getAsFile() : null;
+        if (!file) return;
+
+        const inferredName = file.name && file.name !== 'image.png'
+          ? file.name
+          : `${String(item.type || '').startsWith('image/') ? 'pasted-image' : 'pasted-file'}-${Date.now()}-${index + 1}.${String(item.type || '').split('/')[1] || 'bin'}`;
+
+        files.push(new File([file], inferredName, {
+          type: file.type || item.type || 'application/octet-stream',
+          lastModified: Date.now()
+        }));
+      });
+
+      if (files.length) return files;
+      return Array.from(clipboard.files || []);
+    }
+
+    function handlePaste(event) {
+      const files = extractFilesFromPasteEvent(event);
+      if (!files.length) return;
+
+      event.preventDefault();
+      if (!isChatOpen) openChatPanel();
+      queueAttachments(files, files.every((file) => String(file.type || '').startsWith('image/')) ? 'paste-image' : 'paste-file');
+    }
+
+    function buildOutgoingAttachmentsPreview(items) {
+      return items.map(({ file, kind }) => ({
+        kind,
+        url: kind === 'image' ? URL.createObjectURL(file) : '',
+        name: file.name,
+        mimeType: file.type || ''
+      }));
+    }
+
+    function cleanupAttachmentPreviews(attachments = []) {
+      attachments.forEach((attachment) => {
+        if (attachment?.url && attachment.url.startsWith('blob:')) {
+          try { URL.revokeObjectURL(attachment.url); } catch {}
+        }
+      });
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(reader.error || new Error(`read_failed:${file.name}`));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function serializeAttachments(items) {
+      return Promise.all(items.map(async ({ file, kind }) => ({
+        kind,
+        name: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        size: file.size || 0,
+        dataUrl: await readFileAsDataUrl(file)
+      })));
+    }
+
+    function isNearMessagesBottom() {
+      const remaining = messagesViewport.scrollHeight - messagesViewport.clientHeight - messagesViewport.scrollTop;
+      return remaining < 32;
+    }
+
+    function scrollMessagesToBottom(force = false) {
+      requestAnimationFrame(() => {
+        if (!force && !shouldStickMessagesToBottom) return;
+        messagesViewport.scrollTop = messagesViewport.scrollHeight;
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function resolveMediaUrl(rawPath) {
+      const value = String(rawPath || '').trim();
+      if (!value) return '';
+      if (/^https?:\/\//i.test(value)) return value;
+      if (value.startsWith('/Users/') || value.startsWith('/private/') || value.startsWith('/opt/')) {
+        return `${bridgeBaseUrl}/media/local?path=${encodeURIComponent(value)}`;
+      }
+      if (value.startsWith('./') || value.startsWith('../')) {
+        return value;
+      }
+      return value;
+    }
+
+    function parseMediaMessage(text) {
+      const raw = String(text || '');
+      if (!raw) return [];
+
+      return raw
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line.startsWith('MEDIA:'))
+        .map((line) => line.slice('MEDIA:'.length).trim().replace(/^['"]|['"]$/g, ''))
+        .filter(Boolean)
+        .map((mediaPath) => ({
+          kind: 'image',
+          url: resolveMediaUrl(mediaPath)
+        }))
+        .filter((item) => item.url);
+    }
+
+    function attachMediaElement(container, media) {
+      const img = document.createElement('img');
+      img.alt = 'Lucy 圖片回覆';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.src = media.url;
+      img.addEventListener('load', () => {
+        requestAnimationFrame(() => {
+          scrollMessagesToBottom();
+        });
+      }, { once: true });
+      img.addEventListener('error', () => {
+        img.remove();
+        const fallback = document.createElement('div');
+        fallback.className = 'image-fallback';
+        fallback.textContent = `圖片載入失敗\n${media.url}`;
+        container.appendChild(fallback);
+        scrollMessagesToBottom();
+      }, { once: true });
+      container.appendChild(img);
+    }
+
+    function appendInlineRichText(container, text) {
+      const raw = String(text || '');
+      if (!raw) return;
+
+      const tokenRegex = /<((https?:\/\/)[^\s>]+)>|((https?:\/\/)[^\s<]+)|`([^`]+)`|\*\*([^*]+)\*\*|==([^=]+)==/g;
+      let lastIndex = 0;
+
+      raw.replace(tokenRegex, (match, wrappedUrl, _wrappedProto, plainUrl, _plainProto, codeText, boldText, accentText, offset) => {
+        if (offset > lastIndex) {
+          container.appendChild(document.createTextNode(raw.slice(lastIndex, offset)));
+        }
+
+        if (wrappedUrl || plainUrl) {
+          const href = wrappedUrl || plainUrl || match;
+          const link = document.createElement('a');
+          link.href = href;
+          link.textContent = href;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          container.appendChild(link);
+        } else if (codeText) {
+          const code = document.createElement('code');
+          code.className = 'rich-code';
+          code.textContent = codeText;
+          container.appendChild(code);
+        } else if (boldText) {
+          const strong = document.createElement('strong');
+          strong.className = 'rich-strong';
+          strong.textContent = boldText;
+          container.appendChild(strong);
+        } else if (accentText) {
+          const accent = document.createElement('span');
+          accent.className = 'rich-accent';
+          accent.textContent = accentText;
+          container.appendChild(accent);
+        }
+
+        lastIndex = offset + match.length;
+        return match;
+      });
+
+      if (lastIndex < raw.length) {
+        container.appendChild(document.createTextNode(raw.slice(lastIndex)));
+      }
+    }
+
+    function appendLinkedText(container, text) {
+      const raw = String(text || '');
+      if (!raw) return;
+
+      raw.split('\n').forEach((line) => {
+        const row = document.createElement('div');
+        row.className = 'rich-line';
+
+        if (!line.trim()) {
+          row.innerHTML = '&nbsp;';
+          container.appendChild(row);
+          return;
+        }
+
+        if (line.startsWith('## ')) {
+          row.classList.add('rich-subtitle');
+          appendInlineRichText(row, line.slice(3));
+          container.appendChild(row);
+          return;
+        }
+
+        if (line.startsWith('# ')) {
+          row.classList.add('rich-title');
+          appendInlineRichText(row, line.slice(2));
+          container.appendChild(row);
+          return;
+        }
+
+        if (line.startsWith('> ')) {
+          row.classList.add('rich-quote');
+          appendInlineRichText(row, line.slice(2));
+          container.appendChild(row);
+          return;
+        }
+
+        const bulletMatch = line.match(/^([-*•])\s+(.*)$/);
+        if (bulletMatch) {
+          const bullet = document.createElement('span');
+          bullet.className = 'rich-bullet';
+          bullet.textContent = '•';
+          row.appendChild(bullet);
+          appendInlineRichText(row, bulletMatch[2]);
+          container.appendChild(row);
+          return;
+        }
+
+        const labelMatch = line.match(/^([^:：\n]{1,24})([:：])\s*(.*)$/);
+        if (labelMatch && !/^https?$/i.test(labelMatch[1])) {
+          const label = document.createElement('span');
+          label.className = 'rich-label';
+          label.textContent = `${labelMatch[1]}${labelMatch[2]} `;
+          row.appendChild(label);
+          appendInlineRichText(row, labelMatch[3]);
+          container.appendChild(row);
+          return;
+        }
+
+        appendInlineRichText(row, line);
+        container.appendChild(row);
+      });
+    }
+
+    function appendMessageText(container, text) {
+      if (!text) return;
+      const caption = document.createElement('div');
+      caption.className = 'image-caption';
+      appendLinkedText(caption, text);
+      container.appendChild(caption);
+    }
+
+    function renderAttachmentBlock(container, attachment) {
+      if (attachment.kind === 'image' && attachment.url) {
+        attachMediaElement(container, attachment);
+        return;
+      }
+
+      const fallback = document.createElement('div');
+      fallback.className = 'image-fallback';
+      if (attachment.url) {
+        const link = document.createElement('a');
+        link.href = attachment.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = attachment.name || '開啟附件';
+        fallback.appendChild(link);
+      } else {
+        fallback.textContent = attachment.name || '附件已收到';
+      }
+      container.appendChild(fallback);
+    }
+
+    function stripMediaLines(text) {
+      return parseAttachmentEnvelope(String(text || '')).text
+        .split('\n')
+        .filter((line) => !line.trim().startsWith('MEDIA:'))
+        .join('\n')
+        .trim();
+    }
+
+    function mergeMessageAttachments(item) {
+      const merged = [];
+      const seen = new Set();
+      const push = (attachment) => {
+        if (!attachment || !attachment.url) return;
+        const key = `${attachment.kind || 'image'}:${attachment.url}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        merged.push(attachment);
+      };
+
+      (Array.isArray(item.attachments) ? item.attachments : []).forEach(push);
+      parseMediaMessage(item.text).forEach(push);
+      return merged;
+    }
+
+    function createMessageAvatar(role) {
+      const avatar = document.createElement('div');
+      avatar.className = `message-avatar ${role}`;
+      if (role === 'ai') {
+        const img = document.createElement('img');
+        img.alt = 'Lucy 頭貼';
+        img.src = lucyAvatarUrl;
+        avatar.appendChild(img);
+      } else {
+        avatar.textContent = '你';
+      }
+      return avatar;
+    }
+
+    function wrapMessageNode(role, messageNode) {
+      const row = document.createElement('div');
+      row.className = `chat-row ${role}`;
+      if (role === 'ai') {
+        row.appendChild(createMessageAvatar('ai'));
+        row.appendChild(messageNode);
+      } else {
+        row.appendChild(messageNode);
+        row.appendChild(createMessageAvatar('user'));
+      }
+      return row;
+    }
+
+    function renderChatMessage(item) {
+      const attachments = mergeMessageAttachments(item);
+      const text = stripMediaLines(item.text);
+      if (isInternalOnlyText(text)) return null;
+      if (!attachments.length && !text) return null;
+
+      const div = document.createElement('div');
+      div.className = `message ${item.role}${attachments.length ? ' image' : ''}`;
+      if (item._syncStatus) div.dataset.syncStatus = item._syncStatus;
+
+      if (!attachments.length) {
+        appendLinkedText(div, text);
+        if (item._syncStatus === 'failed') {
+          const meta = document.createElement('div');
+          meta.className = 'message-sync-meta';
+          meta.textContent = item._errorMessage || '未成功同步';
+          div.appendChild(meta);
+          if (item.role === 'user' && item._retryable !== false) div.appendChild(createRetryButton(item));
+        }
+        return wrapMessageNode(item.role, div);
+      }
+
+      if (text) appendMessageText(div, text);
+
+      const attachmentWrap = document.createElement('div');
+      attachmentWrap.className = 'message-attachments';
+      attachments.forEach((attachment) => renderAttachmentBlock(attachmentWrap, attachment));
+      div.appendChild(attachmentWrap);
+      if (item._syncStatus === 'failed') {
+        const meta = document.createElement('div');
+        meta.className = 'message-sync-meta';
+        meta.textContent = item._errorMessage || '未成功同步';
+        div.appendChild(meta);
+        if (item.role === 'user' && item._retryable !== false) div.appendChild(createRetryButton(item));
+      }
+      return wrapMessageNode(item.role, div);
+    }
+
+    function createRetryButton(item) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'message-retry-btn';
+      button.textContent = '重新送出';
+      button.onclick = () => retryFailedMessage(item?._clientId);
+      return button;
+    }
+
+    function retryFailedMessage(clientId) {
+      if (!clientId) return;
+      const tab = chatState.tabs[activeTabKey];
+      if (!tab) return;
+      const target = (tab.messages || []).find((item) => item?._clientId === clientId && item.role === 'user');
+      if (!target) return;
+
+      document.getElementById('messageInput').value = String(target._originalText ?? target.text ?? '').trim();
+      replacePendingAttachments(Array.isArray(target._pendingAttachments) ? target._pendingAttachments : []);
+      document.getElementById('messageInput').focus();
+    }
+
+    function createClientMessageId() {
+      if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+      return `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function getMessageSignature(item) {
+      if (!item || !item.role) return '';
+      const attachments = mergeMessageAttachments(item)
+        .map((attachment) => `${attachment.kind || 'image'}:${attachment.url || attachment.name || ''}`)
+        .sort()
+        .join('|');
+      return JSON.stringify({
+        role: item.role,
+        text: String(stripMediaLines(item.text || '')).trim(),
+        attachments
+      });
+    }
+
+    function shouldRetainLocalMessage(item) {
+      if (!(item && item._clientId && item._syncStatus && ['pending', 'streaming', 'failed'].includes(item._syncStatus))) {
+        return false;
+      }
+      const normalizedText = String(stripMediaLines(item.text || '')).trim();
+      const attachments = mergeMessageAttachments(item);
+      if (!normalizedText && !attachments.length) return false;
+      if (isInternalOnlyText(item.text || '')) return false;
+      return true;
+    }
+
+    function snapshotUnsyncedOutbox() {
+      const snapshot = {};
+      Object.entries(chatState.tabs || {}).forEach(([tabKey, tab]) => {
+        const items = (tab?.messages || []).filter(shouldRetainLocalMessage);
+        if (!items.length) return;
+        snapshot[tabKey] = items;
+      });
+      return snapshot;
+    }
+
+    function saveUnsyncedOutbox() {
+      try {
+        const snapshot = snapshotUnsyncedOutbox();
+        if (!Object.keys(snapshot).length) {
+          if (lastSavedUnsyncedOutboxSerialized) {
+            localStorage.removeItem(UNSYNCED_OUTBOX_STORAGE_KEY);
+            lastSavedUnsyncedOutboxSerialized = '';
+          }
+          return;
+        }
+        const serializedSnapshot = JSON.stringify(snapshot);
+        if (serializedSnapshot === lastSavedUnsyncedOutboxSerialized) return;
+        localStorage.setItem(UNSYNCED_OUTBOX_STORAGE_KEY, serializedSnapshot);
+        lastSavedUnsyncedOutboxSerialized = serializedSnapshot;
+      } catch (error) {
+        console.warn('Failed to persist unsynced outbox:', error);
+      }
+    }
+
+    function restoreUnsyncedOutbox() {
+      try {
+        const raw = localStorage.getItem(UNSYNCED_OUTBOX_STORAGE_KEY);
+        if (!raw) return;
+        lastSavedUnsyncedOutboxSerialized = raw;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return;
+
+        Object.entries(parsed).forEach(([tabKey, items]) => {
+          if (!chatState.tabs[tabKey] || !Array.isArray(items) || !items.length) return;
+          const existing = Array.isArray(chatState.tabs[tabKey].messages) ? chatState.tabs[tabKey].messages : [];
+          chatState.tabs[tabKey].messages = mergeMessagesUniquely(existing, items.filter(shouldRetainLocalMessage));
+        });
+      } catch (error) {
+        console.warn('Failed to restore unsynced outbox:', error);
+      }
+    }
+
+    function collectUnsyncedLocalMessages(existingMessages, serverMessages) {
+      const serverCounts = new Map();
+      (serverMessages || []).forEach((item) => {
+        const signature = getMessageSignature(item);
+        if (!signature) return;
+        serverCounts.set(signature, (serverCounts.get(signature) || 0) + 1);
+      });
+
+      const retained = [];
+      (existingMessages || []).forEach((item) => {
+        if (!shouldRetainLocalMessage(item)) return;
+        const signature = getMessageSignature(item);
+        const count = signature ? (serverCounts.get(signature) || 0) : 0;
+        if (count > 0) {
+          serverCounts.set(signature, count - 1);
+          return;
+        }
+        retained.push(item);
+      });
+
+      return retained;
+    }
+
+    function mergeMessagesUniquely(primaryMessages = [], secondaryMessages = []) {
+      const merged = [];
+      const seenClientIds = new Set();
+      const seenSignatureCounts = new Map();
+
+      const appendMessage = (item) => {
+        if (!item) return;
+
+        const clientId = item._clientId ? String(item._clientId) : '';
+        if (clientId) {
+          if (seenClientIds.has(clientId)) return;
+          seenClientIds.add(clientId);
+        }
+
+        const signature = getMessageSignature(item);
+        if (signature) {
+          seenSignatureCounts.set(signature, (seenSignatureCounts.get(signature) || 0) + 1);
+        }
+
+        merged.push(item);
+      };
+
+      (primaryMessages || []).forEach(appendMessage);
+
+      (secondaryMessages || []).forEach((item) => {
+        const signature = getMessageSignature(item);
+        const existingCount = signature ? (seenSignatureCounts.get(signature) || 0) : 0;
+        if (!item?._clientId && signature && existingCount > 0) {
+          seenSignatureCounts.set(signature, existingCount - 1);
+          return;
+        }
+        appendMessage(item);
+      });
+
+      return merged;
+    }
+
+    function renderCurrentTabMessages() {
+      const tab = chatState.tabs[activeTabKey];
+      const runtime = getTabRuntime(activeTabKey);
+      const shouldPreserveScrollPosition = !shouldStickMessagesToBottom;
+      const previousDistanceFromBottom = shouldPreserveScrollPosition
+        ? Math.max(0, messagesViewport.scrollHeight - messagesViewport.clientHeight - messagesViewport.scrollTop)
+        : 0;
+      messages.innerHTML = '';
+      const tabMessages = Array.isArray(tab.messages) ? tab.messages : [];
+
+      if (!tabMessages.length) {
+        const placeholderText = (!runtime.historyHydrated || runtime.historyPromise)
+          ? '正在同步這個空間的對話…'
+          : (tab.intro || '已切換對話。');
+        const placeholder = renderChatMessage({ role: 'ai', type: 'text', text: placeholderText });
+        if (placeholder) messages.appendChild(placeholder);
+      }
+
+      tabMessages.forEach((item) => {
+        if (item.type === 'file') {
+          const div = document.createElement('div');
+          div.className = 'message file';
+          div.innerHTML = `
+            <span class="file-title">${item.icon || '📄'} ${item.name}</span>
+            <span class="file-meta">${item.meta}</span>
+            <div class="file-chip-row">
+              ${(item.tags || []).map(tag => `<span class="file-chip">${tag}</span>`).join('')}
+            </div>
+          `;
+          messages.appendChild(wrapMessageNode('user', div));
+        } else {
+          const rendered = renderChatMessage(item);
+          if (rendered) messages.appendChild(rendered);
+        }
+      });
+      thinkingRow = document.createElement('div');
+      thinkingRow.className = `chat-row ai thinking-row${thinkingPill.classList.contains('hidden') ? ' hidden' : ''}`;
+      const spacerAvatar = createMessageAvatar('ai');
+      thinkingRow.appendChild(spacerAvatar);
+      thinkingRow.appendChild(thinkingPill);
+      messages.appendChild(thinkingRow);
+
+      if (shouldPreserveScrollPosition) {
+        requestAnimationFrame(() => {
+          const nextScrollTop = Math.max(0, messagesViewport.scrollHeight - messagesViewport.clientHeight - previousDistanceFromBottom);
+          messagesViewport.scrollTop = nextScrollTop;
+        });
+        return;
+      }
+
+      scrollMessagesToBottom();
+    }
+
+    function saveAndMaybeRenderStreamingMessage(messageRef, options = {}) {
+      const { immediate = false } = options;
+      const state = streamingState.get(messageRef) || { targetText: '', timer: null, finalizeWhenCaughtUp: false, flushFrame: null };
+      streamingState.set(messageRef, state);
+
+      const flush = () => {
+        state.flushFrame = null;
+        saveChatState();
+        if (messageRef?._tabKey && messageRef._tabKey !== activeTabKey) return;
+        if (activeTabKey) renderCurrentTabMessages();
+      };
+
+      if (immediate) {
+        if (state.flushFrame) {
+          cancelAnimationFrame(state.flushFrame);
+          state.flushFrame = null;
+        }
+        flush();
+        return;
+      }
+
+      if (state.flushFrame) return;
+      state.flushFrame = requestAnimationFrame(flush);
+    }
+
+    function stopStreamingAnimation(messageRef) {
+      const state = streamingState.get(messageRef);
+      if (state?.timer) {
+        clearInterval(state.timer);
+        state.timer = null;
+      }
+      if (state?.flushFrame) {
+        cancelAnimationFrame(state.flushFrame);
+        state.flushFrame = null;
+      }
+      if (state) state.finalizeWhenCaughtUp = false;
+    }
+
+    function animateStreamingAssistantMessage(messageRef, nextValue, options = {}) {
+      const { final = false, immediate = false } = options;
+      const normalized = typeof nextValue === 'string'
+        ? { text: nextValue, attachments: messageRef.attachments || [] }
+        : (nextValue || {});
+
+      messageRef.attachments = Array.isArray(normalized.attachments) ? normalized.attachments : [];
+      const targetText = normalized.text || '';
+      const state = streamingState.get(messageRef) || { targetText: '', timer: null, finalizeWhenCaughtUp: false, flushFrame: null };
+      state.targetText = targetText;
+      state.finalizeWhenCaughtUp = final;
+      streamingState.set(messageRef, state);
+
+      if (immediate) {
+        messageRef.text = targetText;
+        stopStreamingAnimation(messageRef);
+        saveAndMaybeRenderStreamingMessage(messageRef, { immediate: true });
+        return;
+      }
+
+      if (!messageRef.text && targetText) {
+        messageRef.text = targetText.slice(0, Math.min(2, targetText.length));
+        saveAndMaybeRenderStreamingMessage(messageRef);
+      }
+
+      if (state.timer) return;
+
+      state.timer = setInterval(() => {
+        const liveState = streamingState.get(messageRef);
+        if (!liveState) return;
+
+        const currentText = messageRef.text || '';
+        const liveTarget = liveState.targetText || '';
+
+        if (currentText === liveTarget) {
+          clearInterval(liveState.timer);
+          liveState.timer = null;
+          if (liveState.finalizeWhenCaughtUp || !liveTarget) {
+            saveAndMaybeRenderStreamingMessage(messageRef);
+          }
+          return;
+        }
+
+        const remaining = Math.max(0, liveTarget.length - currentText.length);
+        const step = Math.max(1, Math.min(8, Math.ceil(remaining / 10)));
+        messageRef.text = liveTarget.slice(0, Math.min(liveTarget.length, currentText.length + step));
+        saveAndMaybeRenderStreamingMessage(messageRef);
+
+        if (messageRef.text === liveTarget && liveState.finalizeWhenCaughtUp) {
+          clearInterval(liveState.timer);
+          liveState.timer = null;
+        }
+      }, 24);
+    }
+
+    function pushTabMessage(tabKey, message) {
+      if (message && !message._tabKey) message._tabKey = tabKey;
+      chatState.tabs[tabKey].messages.push(message);
+      getTabRuntime(tabKey).historyHydrated = true;
+      saveChatState();
+      if (tabKey === activeTabKey) renderCurrentTabMessages();
+    }
+
+    function activateTab(tabKey, options = {}) {
+      const { sync = true, force = false } = options;
+      const previousTabKey = activeTabKey;
+      const isSameTab = previousTabKey === tabKey;
+      if (isSameTab && !force) return;
+
+      activeTabKey = tabKey;
+      if (ENABLE_CHAT_CACHE) localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, tabKey);
+      closeAttachMenu();
+      document.querySelectorAll('#chatTabs .tab[data-tab]').forEach((tab) => {
+        tab.classList.toggle('active', tab.dataset.tab === tabKey);
+      });
+
+      const tab = chatState.tabs[tabKey] || chatState.tabs.lucy;
+      const runtime = getTabRuntime(tabKey);
+      sheetTitle.textContent = tab.title;
+      setSheetState(tab.status);
+      sessionScopeText.textContent = getTabSessionLabel(tabKey);
+      if (runtime.lastStatusPayload) {
+        applyStatusChipsToDom(tabKey, runtime.lastStatusPayload);
+      }
+      renderCurrentTabMessages();
+
+      requestAnimationFrame(() => {
+        if (!isChatOpen) return;
+        if (sync && !runtime.historyPromise) syncTabFromServer(tabKey, { forceScroll: true });
+        if (!runtime.statusPromise) loadBridgeStatus(tabKey);
+      });
+    }
+
+    function openChatPanel() {
+      isChatOpen = true;
+      applyPanelMode(panelMode, { persist: false });
+      chatSheet.classList.add('open');
+      chatFab.classList.add('open');
+      heroCopy.classList.add('hidden');
+      setSheetState(chatState.tabs[activeTabKey]?.status || '準備對話');
+      syncTabFromServer(activeTabKey, { force: true }).catch((error) => {
+        console.warn('Failed to refresh active tab when opening panel:', error);
+      });
+      loadBridgeStatus(activeTabKey, { force: true }).catch((error) => {
+        console.warn('Failed to refresh active status when opening panel:', error);
+      });
+      document.getElementById('messageInput').focus();
+    }
+
+    function closeChatPanel() {
+      isChatOpen = false;
+      closeAttachMenu();
+      chatSheet.classList.remove('open');
+      chatFab.classList.remove('open');
+      heroCopy.classList.remove('hidden');
+      setSheetState(chatState.tabs[activeTabKey]?.status || '待機中');
+    }
+
+    function openModal() {
+      document.getElementById('settingsModal').classList.add('show');
+    }
+
+    function closeModal() {
+      document.getElementById('settingsModal').classList.remove('show');
+    }
+
+    function bindChatScrollGuards() {
+      if (!chatPanel || !messagesViewport) return;
+
+      chatPanel.addEventListener('wheel', (event) => {
+        if (!isChatOpen) return;
+        if (event.target.closest('.input-area') || event.target.closest('.chat-tabs')) return;
+        messagesViewport.scrollTop += event.deltaY;
+        shouldStickMessagesToBottom = isNearMessagesBottom();
+        event.preventDefault();
+      }, { passive: false });
+
+      messagesViewport.addEventListener('scroll', () => {
+        shouldStickMessagesToBottom = isNearMessagesBottom();
+      }, { passive: true });
+    }
+
+    function saveSettings() {
+      blurMode = displayModeSelect.value === 'blur';
+      localStorage.setItem('lucy-blur-mode', blurMode ? '1' : '0');
+      applyBlurMode();
+      closeModal();
+      addMessage('設定已儲存，之後這些偏好可以接到正式設定頁。', 'ai');
+    }
+
+    function addMessage(text, type) {
+      pushTabMessage(activeTabKey, { role: type, type: 'text', text });
+    }
+
+    function inferMoodFromText(text) {
+      const normalized = text.trim().toLowerCase();
+      if (!normalized) return 'calm';
+
+      const praiseCue = /(喜歡你|謝謝你|辛苦了|你好棒|太棒了|可愛|想你|愛你|好喜歡|抱抱|親親)/;
+      const shyCue = /(害羞|不好意思|臉紅|誇我|被你這樣說|被你這樣看)/;
+      const caringCue = /(我好累|累了|難過|低落|卡住了|我不舒服|好煩|心情不好|壓力好大|救命)/;
+      const trueTensionCue = /(你根本沒在聽|你很煩|閉嘴|討厭你|你是不是在敷衍我|你讓我很不爽|我在生氣)/;
+
+      if (trueTensionCue.test(text)) return 'tsun';
+      if (caringCue.test(text)) return 'caring';
+      if (shyCue.test(text)) return 'shy';
+      if (praiseCue.test(text)) return 'happy';
+
+      return 'calm';
+    }
+
+    const bridgeBaseUrl = window.location.port === '8787'
+      ? window.location.origin
+      : `${window.location.protocol}//${window.location.hostname}:8787`;
+    const BRIDGE_FETCH_TIMEOUT_MS = 6500;
+    const BRIDGE_HISTORY_FETCH_TIMEOUT_MS = 70000;
+    const lucyAvatarUrl = `${bridgeBaseUrl}/media/local?path=${encodeURIComponent('/Users/pc/.openclaw/media/inbound/file_200---3b71686c-c31c-457f-bea6-7e9cff8e72d2.jpg')}`;
+    let historySyncTimer = null;
+    let statusSyncTimer = null;
+
+    async function fetchWithTimeout(resource, options = {}, timeoutMs = BRIDGE_FETCH_TIMEOUT_MS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(resource, {
+          ...options,
+          signal: controller.signal
+        });
+      } catch (error) {
+        if (error?.name === 'AbortError') {
+          const timeoutError = new Error('bridge_request_timeout');
+          timeoutError.code = 'bridge_request_timeout';
+          timeoutError.retryable = true;
+          throw timeoutError;
+        }
+        throw error;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function createBridgeError(payload = {}, fallback = 'bridge_request_failed') {
+      const error = new Error(payload.detail || payload.error || fallback);
+      error.code = payload.error || fallback;
+      error.retryable = payload.retryable !== false;
+      return error;
+    }
+
+    function normalizeClientError(error) {
+      const code = String(error?.code || error?.message || 'bridge_request_failed');
+      const retryable = error?.retryable !== false;
+
+      if (code.includes('upload_failed_timeout') || code === 'bridge_request_timeout') {
+        return { code, retryable: true, message: '附件上傳逾時了，剛剛那則我幫你保留，可以直接重送一次。' };
+      }
+      if (code.includes('stream_failed_timeout') || code.includes('bridge_failed_timeout')) {
+        return { code, retryable: true, message: 'Lucy 這次回覆逾時了，內容我有保留，你可以直接重送。' };
+      }
+      if (code === 'stream_interrupted') {
+        return { code, retryable: true, message: '回覆串流中途斷掉了，這則可以直接重送。' };
+      }
+      if (code === 'attachment_invalid' || code === 'attachment_missing' || code === 'attachment_session_mismatch') {
+        return { code, retryable: code !== 'attachment_session_mismatch', message: '附件引用失效或不正確，建議重新附檔再送一次。' };
+      }
+      if (code === 'attachment_too_large') {
+        return { code, retryable: false, message: '附件太大了，請換小一點的檔案再試。' };
+      }
+      if (code === 'too_many_attachments') {
+        return { code, retryable: false, message: '一次附的檔案太多了，請分批再送。' };
+      }
+      if (code === 'rate_limit_exceeded') {
+        return { code, retryable: true, message: '你剛剛送得有點快，我先幫你保留內容，等一下再重送。' };
+      }
+      if (code === 'payload_too_large') {
+        return { code, retryable: false, message: '附件太大了，請換小一點的檔案再試。' };
+      }
+
+      return { code, retryable, message: '⚠️ 我現在沒有成功接上聊天後端，剛剛那則我有保留，你可以直接重送一次。' };
+    }
+
+    function formatPercent(value) {
+      const number = Number(value || 0);
+      return `${Math.max(0, Math.min(100, Math.round(number)))}%`;
+    }
+
+    function updateStatusChips(payload, tabKey = activeTabKey) {
+      const runtime = getTabRuntime(tabKey);
+      runtime.lastStatusPayload = payload;
+      if (tabKey !== activeTabKey) return;
+      applyStatusChipsToDom(tabKey, payload);
+    }
+
+    async function loadBridgeStatus(tabKey = activeTabKey, options = {}) {
+      try {
+        const { force = false } = options;
+        const runtime = getTabRuntime(tabKey);
+        if (!force && runtime.statusHydratedAt && Date.now() - runtime.statusHydratedAt < STATUS_REFRESH_MS) return;
+        if (runtime.statusPromise) {
+          await runtime.statusPromise;
+          return;
+        }
+
+        const requestSeq = (runtime.statusRequestSeq || 0) + 1;
+        runtime.statusRequestSeq = requestSeq;
+
+        runtime.statusPromise = (async () => {
+        const response = await fetchWithTimeout(`${bridgeBaseUrl}/api/status?sessionId=${encodeURIComponent(getTabStatusSessionId(tabKey))}`, { cache: 'no-store' });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !payload.ok) throw new Error(payload.detail || payload.error || 'status_failed');
+        if (runtime.statusRequestSeq !== requestSeq) return;
+        updateStatusChips(payload, tabKey);
+        runtime.statusHydratedAt = Date.now();
+        })();
+
+        await runtime.statusPromise;
+        runtime.statusPromise = null;
+      } catch (error) {
+        const runtime = getTabRuntime(tabKey);
+        runtime.statusPromise = null;
+        if (tabKey !== activeTabKey) return;
+        sessionScopeText.textContent = getTabSessionLabel(tabKey);
+        brandStatusText.textContent = '連線異常';
+        sessionLiveText.textContent = '橋接失聯';
+        sessionModelText.textContent = '讀取失敗';
+        sessionContextText.textContent = '稍後再試';
+        sessionQuotaText.textContent = '稍後再試';
+      }
+    }
+
+    function startStatusSync() {
+      if (statusSyncTimer) clearInterval(statusSyncTimer);
+      statusSyncTimer = setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        if (!isChatOpen) return;
+        loadBridgeStatus(activeTabKey);
+      }, 45000);
+    }
+
+    async function requestLucyReply(text, attachments = [], sessionId = getTabSessionId(activeTabKey)) {
+      const response = await fetchWithTimeout(`${bridgeBaseUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          message: text,
+          attachments
+        })
+      }, 15000);
+
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        throw createBridgeError(payload, 'bridge_request_failed');
+      }
+      return payload.reply || '……我剛剛有點斷線，再跟我說一次。';
+    }
+
+    async function uploadAttachments(items = [], sessionId = getTabSessionId(activeTabKey)) {
+      if (!items.length) return [];
+
+      const serialized = await serializeAttachments(items);
+      const response = await fetchWithTimeout(`${bridgeBaseUrl}/api/upload`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          attachments: serialized
+        })
+      }, 30000);
+
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.ok) {
+        throw createBridgeError(payload, 'attachment_upload_failed');
+      }
+
+      return Array.isArray(payload.attachments) ? payload.attachments.map((item) => ({
+        mediaId: item.mediaId,
+        kind: item.kind,
+        name: item.name,
+        mimeType: item.mimeType,
+        size: item.size,
+        status: item.status || 'ready'
+      })) : [];
+    }
+
+    async function requestLucyReplyStream(text, attachments = [], handlers = {}, sessionId = getTabSessionId(activeTabKey)) {
+      const response = await fetchWithTimeout(`${bridgeBaseUrl}/api/chat/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          message: text,
+          attachments
+        })
+      }, 12000);
+
+      if (!response.ok || !response.body) {
+        throw createBridgeError({ error: 'bridge_stream_unavailable', detail: 'bridge_stream_unavailable', retryable: true }, 'bridge_stream_unavailable');
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      const flushEvent = (rawChunk) => {
+        const lines = rawChunk.split('\n');
+        let eventName = 'message';
+        const dataLines = [];
+
+        lines.forEach((line) => {
+          if (line.startsWith('event:')) eventName = line.slice(6).trim();
+          if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+        });
+
+        if (!dataLines.length) return;
+        let payload = {};
+        try {
+          payload = JSON.parse(dataLines.join('\n'));
+        } catch (error) {
+          console.warn('SSE payload parse failed:', error, dataLines.join('\n'));
+        }
+
+        if (eventName === 'delta') handlers.onDelta?.(payload);
+        if (eventName === 'final') handlers.onFinal?.(payload);
+        if (eventName === 'error') throw createBridgeError(payload, 'bridge_stream_failed');
+      };
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let boundary = buffer.indexOf('\n\n');
+        while (boundary !== -1) {
+          const chunk = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          if (chunk.trim()) flushEvent(chunk);
+          boundary = buffer.indexOf('\n\n');
+        }
+      }
+
+      const trailing = buffer.trim();
+      if (trailing) flushEvent(trailing);
+    }
+
+    function createStreamingAssistantPlaceholder() {
+      const tabKey = activeTabKey;
+      const message = { role: 'ai', type: 'text', text: '', attachments: [], _clientId: createClientMessageId(), _syncStatus: 'streaming', _tabKey: tabKey };
+      pushTabMessage(tabKey, message);
+      return message;
+    }
+
+    function updateStreamingAssistantMessage(messageRef, nextValue) {
+      const normalized = typeof nextValue === 'string'
+        ? { text: nextValue, attachments: messageRef.attachments || [] }
+        : (nextValue || {});
+
+      messageRef.text = normalized.text || '';
+      messageRef.attachments = Array.isArray(normalized.attachments) ? normalized.attachments : [];
+      saveAndMaybeRenderStreamingMessage(messageRef);
+    }
+
+    function pruneSuccessfulLocalMessage(item, options = {}) {
+      if (!item || typeof item !== 'object') return;
+      const { dropPendingAttachments = false } = options;
+      delete item._errorMessage;
+      delete item._retryable;
+      if (dropPendingAttachments) delete item._pendingAttachments;
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      const attachmentsToSend = pendingAttachments.slice();
+      if (!text && !attachmentsToSend.length) return;
+      if (!isChatOpen) openChatPanel();
+      closeAttachMenu();
+      shouldStickMessagesToBottom = true;
+      const currentTabKey = activeTabKey;
+      const currentSessionId = getTabSessionId(currentTabKey);
+      const outgoingPreviewAttachments = buildOutgoingAttachmentsPreview(attachmentsToSend);
+      const outgoingUserMessage = {
+        role: 'user',
+        type: 'text',
+        text,
+        attachments: outgoingPreviewAttachments,
+        _originalText: text,
+        _pendingAttachments: attachmentsToSend.slice(),
+        _clientId: createClientMessageId(),
+        _syncStatus: 'pending'
+      };
+      pushTabMessage(currentTabKey, outgoingUserMessage);
+      input.value = '';
+      input.disabled = true;
+      attachmentsToSend.forEach(revokePendingAttachmentPreview);
+      pendingAttachments = [];
+      syncPendingAttachmentStatus();
+      renderPendingAttachments();
+
+      const inferred = inferMoodFromText(text);
+      setMood(inferred || 'calm');
+      thinkingPill.classList.remove('hidden');
+      updateTabStatus(currentTabKey, '思考中');
+
+      const assistantPlaceholder = createStreamingAssistantPlaceholder();
+      let streamStarted = false;
+      let uploadedAttachments = [];
+
+      const hideThinkingUi = () => {
+        if (activeTabKey !== currentTabKey) return;
+        thinkingPill.classList.add('hidden');
+        thinkingRow?.classList.add('hidden');
+      };
+
+      try {
+        uploadedAttachments = await uploadAttachments(attachmentsToSend, currentSessionId);
+        await requestLucyReplyStream(text, uploadedAttachments, {
+          onDelta: ({ text: streamedText }) => {
+            streamStarted = true;
+            hideThinkingUi();
+            animateStreamingAssistantMessage(assistantPlaceholder, streamedText);
+            updateTabStatus(currentTabKey, currentTabKey === 'lucy' ? '對話中' : '草稿中');
+          },
+          onFinal: ({ text: finalText, item }) => {
+            hideThinkingUi();
+            outgoingUserMessage._syncStatus = 'pending';
+            pruneSuccessfulLocalMessage(outgoingUserMessage, { dropPendingAttachments: true });
+            const normalizedFinal = normalizeChatMessage(item || { role: 'assistant', text: finalText || assistantPlaceholder.text });
+            if (!normalizedFinal) {
+              const list = chatState.tabs[currentTabKey]?.messages || [];
+              const idx = list.indexOf(assistantPlaceholder);
+              if (idx !== -1) list.splice(idx, 1);
+              saveChatState();
+              if (activeTabKey === currentTabKey) renderCurrentTabMessages();
+            } else {
+              assistantPlaceholder._syncStatus = 'pending';
+              pruneSuccessfulLocalMessage(assistantPlaceholder);
+              animateStreamingAssistantMessage(assistantPlaceholder, normalizedFinal, { final: true });
+            }
+            saveChatState();
+            updateTabStatus(currentTabKey, currentTabKey === 'lucy' ? '對話中' : '草稿中');
+            setTimeout(() => syncTabFromServer(currentTabKey, { force: true }), 900);
+          }
+        }, currentSessionId);
+
+        if (!streamStarted && !assistantPlaceholder.text) {
+          const reply = await requestLucyReply(text, uploadedAttachments, currentSessionId);
+          outgoingUserMessage._syncStatus = 'pending';
+          pruneSuccessfulLocalMessage(outgoingUserMessage, { dropPendingAttachments: true });
+          const normalizedReply = normalizeChatMessage({ role: 'assistant', text: reply });
+          if (!normalizedReply) {
+            const list = chatState.tabs[currentTabKey]?.messages || [];
+            const idx = list.indexOf(assistantPlaceholder);
+            if (idx !== -1) list.splice(idx, 1);
+            saveChatState();
+            if (activeTabKey === currentTabKey) renderCurrentTabMessages();
+          } else {
+            assistantPlaceholder._syncStatus = 'pending';
+            pruneSuccessfulLocalMessage(assistantPlaceholder);
+            animateStreamingAssistantMessage(assistantPlaceholder, normalizedReply, { final: true });
+          }
+          saveChatState();
+          updateTabStatus(currentTabKey, currentTabKey === 'lucy' ? '對話中' : '草稿中');
+          setTimeout(() => syncTabFromServer(currentTabKey, { force: true }), 900);
+        }
+      } catch (error) {
+        console.error('Lucy bridge request failed:', error);
+        const normalizedError = normalizeClientError(error);
+        shouldStickMessagesToBottom = true;
+        outgoingUserMessage._syncStatus = 'failed';
+        outgoingUserMessage._retryable = normalizedError.retryable;
+        outgoingUserMessage._errorMessage = normalizedError.message;
+        assistantPlaceholder._syncStatus = 'failed';
+        assistantPlaceholder._retryable = normalizedError.retryable;
+        assistantPlaceholder._errorMessage = normalizedError.message;
+        animateStreamingAssistantMessage(assistantPlaceholder, normalizedError.message, { immediate: true, final: true });
+        updateTabStatus(currentTabKey, '連線異常');
+        input.value = text;
+        replacePendingAttachments(attachmentsToSend);
+      } finally {
+        input.disabled = false;
+        input.focus();
+        if (activeTabKey === currentTabKey) {
+          thinkingPill.classList.add('hidden');
+          thinkingRow?.classList.add('hidden');
+          setSheetState(chatState.tabs[currentTabKey].status);
+        }
+      }
+    }
+
+    function handleKey(e) {
+      if (e.key === 'Enter') sendMessage();
+    }
+
+    function getCharacterLayout(model, width, height) {
+      const isMobile = width < 768;
+      const isTablet = width >= 768 && width < 1200;
+      const bounds = model.getLocalBounds();
+      const modelWidth = Math.max(bounds.width, 1);
+      const modelHeight = Math.max(bounds.height, 1);
+
+      const targetHeightRatio = isMobile ? 0.74 : isTablet ? 0.84 : 0.9;
+      const targetWidthRatio = isMobile ? 0.92 : isTablet ? 0.66 : 0.46;
+
+      const scaleByHeight = (height * targetHeightRatio) / modelHeight;
+      const scaleByWidth = (width * targetWidthRatio) / modelWidth;
+      const scale = Math.min(scaleByHeight, scaleByWidth);
+
+      return {
+        scale,
+        x: width * 0.5,
+        y: height - (isMobile ? 72 : 56)
+      };
+    }
+
+    function setCharacterFallbackVisible(visible) {
+      if (!characterFallback) return;
+      characterFallback.classList.toggle('is-visible', !!visible);
+    }
+
+    function setCharacterLoadingCoverVisible(visible) {
+      if (!characterLoadingCover) return;
+      characterLoadingCover.classList.toggle('is-visible', !!visible);
+    }
+
+    function setLive2dCanvasVisible(visible) {
+      if (!app?.view) return;
+      app.view.style.opacity = visible ? '1' : '0';
+      app.view.style.visibility = visible ? 'visible' : 'hidden';
+      app.view.style.pointerEvents = visible ? 'auto' : 'none';
+      app.view.style.transition = 'opacity 0.24s ease';
+    }
+
+    function destroyPixiAppInstance(instance) {
+      if (!instance?.destroy) return;
+      try {
+        instance.destroy(true, { children: true, texture: false, baseTexture: false });
+      } catch (destroyError) {
+        console.warn('PIXI app destroy failed:', destroyError);
+      }
+    }
+
+    function isCurrentLive2dInit(token) {
+      return token === live2dInitToken;
+    }
+
+    function waitForAnimationFrame() {
+      return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    }
+
+    function waitMs(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    async function waitForStableLive2dFrames(token, frameCount = 4) {
+      for (let i = 0; i < frameCount; i += 1) {
+        await waitForAnimationFrame();
+        if (!isCurrentLive2dInit(token)) return false;
+      }
+      return true;
+    }
+
+    function clearLive2dTimers() {
+      if (live2dRetryTimer) {
+        clearTimeout(live2dRetryTimer);
+        live2dRetryTimer = null;
+      }
+      if (live2dVisibilityTimer) {
+        clearTimeout(live2dVisibilityTimer);
+        live2dVisibilityTimer = null;
+      }
+      if (live2dRevealTimer) {
+        clearTimeout(live2dRevealTimer);
+        live2dRevealTimer = null;
+      }
+    }
+
+    function scheduleLive2dRetry(reason = 'unknown') {
+      if (live2dRetryTimer || live2dInitAttempts >= 4) return;
+      const delay = Math.min(2400, 600 * Math.max(live2dInitAttempts, 1));
+      console.warn('Scheduling Live2D retry:', reason, 'attempt', live2dInitAttempts + 1, 'delay', delay);
+      setCharacterFallbackVisible(true);
+      live2dRetryTimer = setTimeout(() => {
+        live2dRetryTimer = null;
+        initLive2D();
+      }, delay);
+    }
+
+    function confirmLive2dVisibility(token = live2dInitToken) {
+      if (!isCurrentLive2dInit(token)) return;
+      if (!live2dModel || !canvasWrapper) {
+        setCharacterFallbackVisible(true);
+        scheduleLive2dRetry('missing_model_or_wrapper');
+        return;
+      }
+
+      if (live2dVisibilityTimer) clearTimeout(live2dVisibilityTimer);
+      live2dVisibilityTimer = setTimeout(async () => {
+        live2dVisibilityTimer = null;
+        if (!isCurrentLive2dInit(token)) return;
+        try {
+          const bounds = typeof live2dModel.getBounds === 'function' ? live2dModel.getBounds() : null;
+          const looksVisible = !!bounds
+            && Number.isFinite(bounds.width)
+            && Number.isFinite(bounds.height)
+            && bounds.width > 24
+            && bounds.height > 24
+            && live2dModel.visible !== false
+            && (live2dModel.alpha ?? 1) > 0;
+
+          if (!looksVisible) {
+            if (live2dRevealTimer) {
+              clearTimeout(live2dRevealTimer);
+              live2dRevealTimer = null;
+            }
+            setLive2dCanvasVisible(false);
+            setCharacterFallbackVisible(true);
+            setCharacterLoadingCoverVisible(true);
+            scheduleLive2dRetry('bounds_not_visible');
+            return;
+          }
+
+          const stable = await waitForStableLive2dFrames(token, 12);
+          if (!stable || !isCurrentLive2dInit(token)) return;
+
+          const remainingCoverMs = Math.max(0, live2dCoverUntil - Date.now());
+          if (remainingCoverMs > 0) {
+            await waitMs(remainingCoverMs);
+            if (!isCurrentLive2dInit(token)) return;
+          }
+
+          if (live2dRevealTimer) clearTimeout(live2dRevealTimer);
+          live2dRevealTimer = setTimeout(() => {
+            live2dRevealTimer = null;
+            if (!isCurrentLive2dInit(token)) return;
+            setLive2dCanvasVisible(true);
+            setCharacterFallbackVisible(false);
+            setCharacterLoadingCoverVisible(false);
+          }, 1400);
+        } catch (error) {
+          console.warn('Live2D visibility check failed:', error);
+          setCharacterFallbackVisible(true);
+          setCharacterLoadingCoverVisible(true);
+          scheduleLive2dRetry('visibility_check_failed');
+        }
+      }, 1100);
+    }
+
+    function layoutCharacter(token = live2dInitToken) {
+      if (!isCurrentLive2dInit(token)) return;
+      if (!app || !live2dModel) return;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      app.renderer.resize(width, height);
+
+      const { scale, x, y } = getCharacterLayout(live2dModel, width, height);
+      const moodScale = live2dModel.__moodScale || 1;
+      live2dModel.scale.set(scale * moodScale);
+      live2dModel.anchor.set(0.5, 1);
+      live2dModel.x = x + (live2dModel.__moodOffsetX || 0);
+      live2dModel.y = y + (live2dModel.__moodOffsetY || 0);
+      confirmLive2dVisibility(token);
+    }
+
+    async function initLive2D() {
+      const token = ++live2dInitToken;
+      let nextApp = null;
+      try {
+        live2dInitAttempts += 1;
+        clearLive2dTimers();
+        live2dCoverUntil = Date.now() + 3200;
+        setCharacterFallbackVisible(true);
+        setCharacterLoadingCoverVisible(true);
+        setLive2dCanvasVisible(false);
+
+        if (!window.PIXI || !window.Live2DCubismCore || !window.PIXI.live2d) {
+          scheduleLive2dRetry('runtime_not_ready');
+          return;
+        }
+
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const isMobileViewport = w < 768;
+
+        nextApp = new PIXI.Application({
+          width: w,
+          height: h,
+          transparent: true,
+          antialias: !isMobileViewport,
+          backgroundAlpha: 0,
+          resolution: isMobileViewport ? 1 : Math.min(window.devicePixelRatio || 1, 2),
+          autoDensity: true
+        });
+
+        nextApp.view.style.position = 'absolute';
+        nextApp.view.style.top = '0';
+        nextApp.view.style.left = '0';
+        nextApp.view.style.width = '100%';
+        nextApp.view.style.height = '100%';
+        nextApp.view.style.zIndex = '1';
+        nextApp.view.style.opacity = '0';
+        nextApp.view.style.visibility = 'hidden';
+        nextApp.view.style.pointerEvents = 'none';
+        nextApp.view.style.transition = 'opacity 0.24s ease';
+
+        live2dModel = null;
+        window.live2dModel = null;
+        window.PIXI = PIXI;
+
+        const modelCandidates = isMobileViewport
+          ? [
+              './model/maid/youling.mobile.model3.json?v=1',
+              './model/maid/youling.model3.json?v=9'
+            ]
+          : [
+              './model/maid/youling.model3.json?v=9',
+              './model/maid/youling.mobile.model3.json?v=1'
+            ];
+
+        let lastError = null;
+        let selectedModelUrl = null;
+        let loadedModel = null;
+        for (const modelUrl of modelCandidates) {
+          try {
+            loadedModel = await PIXI.live2d.Live2DModel.from(modelUrl);
+            if (!isCurrentLive2dInit(token)) {
+              destroyPixiAppInstance(nextApp);
+              return;
+            }
+            selectedModelUrl = modelUrl;
+            console.log('Live2D model loaded:', modelUrl);
+            break;
+          } catch (error) {
+            lastError = error;
+            console.warn('Live2D model candidate failed:', modelUrl, error);
+          }
+        }
+
+        if (!loadedModel) throw lastError || new Error('live2d_model_unavailable');
+        if (!isCurrentLive2dInit(token)) {
+          destroyPixiAppInstance(nextApp);
+          return;
+        }
+
+        if (app && app !== nextApp) {
+          destroyPixiAppInstance(app);
+        }
+
+        app = nextApp;
+        live2dModel = loadedModel;
+        window.live2dModel = live2dModel;
+        window.live2dModelUrl = selectedModelUrl;
+        live2dModel.tint = 0xffffff;
+        canvasWrapper.querySelectorAll('canvas').forEach((node) => node.remove());
+        canvasWrapper.appendChild(app.view);
+        app.stage.addChild(live2dModel);
+        setLive2dCanvasVisible(false);
+        await applyMoodToCharacter();
+        if (!isCurrentLive2dInit(token)) {
+          destroyPixiAppInstance(nextApp);
+          return;
+        }
+        layoutCharacter(token);
+        live2dInitAttempts = 0;
+
+      } catch (e) {
+        if (!isCurrentLive2dInit(token)) return;
+        console.error('Live2D init failed:', e);
+        setLive2dCanvasVisible(false);
+        setCharacterFallbackVisible(true);
+        setCharacterLoadingCoverVisible(true);
+        scheduleLive2dRetry(e?.message || 'init_failed');
+      }
+    }
+
+    window.addEventListener('load', async () => {
+      bustLegacyCacheIfNeeded();
+      blurMode = localStorage.getItem('lucy-blur-mode') === '1';
+      panelMode = localStorage.getItem(PANEL_MODE_STORAGE_KEY) === 'full' ? 'full' : 'half';
+      applyPanelMode(panelMode, { persist: false });
+      loadChatState();
+      setTimeout(initLive2D, 300);
+      restoreUnsyncedOutbox();
+      preloadPriorityTabsNow();
+      applyBlurMode();
+      activateTab(ENABLE_CHAT_CACHE ? (localStorage.getItem(ACTIVE_TAB_STORAGE_KEY) || 'lucy') : 'lucy', { sync: false });
+      renderPendingAttachments();
+      bindChatScrollGuards();
+      startSharedHistorySync();
+      startStatusSync();
+      loadBridgeStatus(activeTabKey);
+      preloadTabsInBackground();
+      setMood(localStorage.getItem('lucy-mood') || 'calm');
+    });
+
+    panelModeBtn?.addEventListener('click', togglePanelMode);
+    sheetHandle?.addEventListener('click', (event) => {
+      if (Date.now() < suppressHandleClickUntil) return;
+      togglePanelMode();
+    });
+    sheetHandle?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        togglePanelMode();
+      }
+    });
+    sheetHandle?.addEventListener('pointerdown', startPanelResize);
+    window.addEventListener('pointermove', onPanelResizeMove, { passive: false });
+    window.addEventListener('pointerup', finishPanelResize);
+    window.addEventListener('pointercancel', finishPanelResize);
+
+    document.getElementById('messageInput').addEventListener('paste', handlePaste);
+    document.addEventListener('paste', (event) => {
+      const target = event.target;
+      const isEditable = target instanceof HTMLElement
+        && (target.closest('#messageInput') || target.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target.tagName));
+      if (isEditable) return;
+      handlePaste(event);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!isChatOpen) return;
+      syncTabFromServer(activeTabKey, { force: true });
+      loadBridgeStatus(activeTabKey);
+    });
+
+    window.addEventListener('resize', () => {
+      layoutCharacter();
+      applyPanelMode(panelMode, { persist: false });
+    });
+    document.addEventListener('click', (event) => {
+      if (!attachMenu.classList.contains('show')) return;
+      if (attachMenu.contains(event.target) || event.target.closest('.attach-btn')) return;
+      closeAttachMenu();
+    });
+  </script>
+</body>
+</html>

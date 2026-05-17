@@ -1,0 +1,43 @@
+{
+  "models": [
+    {
+      "name": "Youling",
+      "file": "youling.model3.json",
+      "textures": [
+        "youling.4096/texture_00.png"
+      ]
+    }
+  ],
+  "messages": {
+    "default": [
+      "你好呀！",
+      "今天過得怎麼樣？"
+    ],
+    "changeSuccess": ["切換成功！", "變身了！"],
+    "changeFail": ["嗚嗚，切換失敗...", "再試一次？"]
+  },
+  "time": {
+    "welcome": [
+      {"hour": "0-5", "text": "還不睡呀？晚安～"},
+      {"hour": "6-8", "text": "早安！新的一天開始了！"},
+      {"hour": "9-11", "text": "上午好！"},
+      {"hour": "12-13", "text": "午安！吃飯了嗎？"},
+      {"hour": "14-17", "text": "下午好！工作順利嗎？"},
+      {"hour": "18-23", "text": "晚上好！"}
+    ]
+  },
+  "seasons": {
+    "spring": ["春天來了！花開了！"],
+    "summer": ["夏天好熱呀！"],
+    "autumn": ["秋天落葉了！"],
+    "winter": ["冬天好冷呀！"]
+  },
+  "mouseover": [],
+  "click": [],
+  "hoverBody": "你好呀！",
+  "tapBody": "呵呵",
+  "console": "你好呀！",
+  "copy": "復制是沒有用的喔！",
+  "visibilitychange": "你回來了！",
+  "referrer": ""
+}

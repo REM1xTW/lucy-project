@@ -1,0 +1,136 @@
+{
+	"Version": 3,
+	"Meta": {
+		"Duration": 3.3,
+		"Fps": 30.0,
+		"Loop": true,
+		"AreBeziersRestricted": true,
+		"CurveCount": 5,
+		"TotalSegmentCount": 16,
+		"TotalPointCount": 37,
+		"UserDataCount": 0,
+		"TotalUserDataSize": 0
+	},
+	"Curves": [
+		{
+			"Target": "Parameter",
+			"Id": "Param69",
+			"Segments": [
+				0,
+				1,
+				0,
+				3.3,
+				1
+			]
+		},
+		{
+			"Target": "Parameter",
+			"Id": "Param75",
+			"Segments": [
+				0,
+				0,
+				0,
+				0.1,
+				0,
+				1,
+				0.178,
+				0,
+				0.256,
+				1,
+				0.333,
+				1,
+				1,
+				0.889,
+				1,
+				1.444,
+				1,
+				2,
+				1,
+				1,
+				2.1,
+				1,
+				2.2,
+				0,
+				2.3,
+				0,
+				0,
+				3.3,
+				0
+			]
+		},
+		{
+			"Target": "Parameter",
+			"Id": "Param43",
+			"Segments": [
+				0,
+				0,
+				1,
+				0.878,
+				0,
+				1.756,
+				3,
+				2.633,
+				3,
+				0,
+				3.3,
+				3
+			]
+		},
+		{
+			"Target": "Parameter",
+			"Id": "Param78",
+			"Segments": [
+				0,
+				0,
+				0,
+				0.533,
+				0,
+				1,
+				0.611,
+				0,
+				0.689,
+				1,
+				0.767,
+				1,
+				1,
+				1.322,
+				1,
+				1.878,
+				1,
+				2.433,
+				1,
+				1,
+				2.533,
+				1,
+				2.633,
+				0,
+				2.733,
+				0,
+				0,
+				3.3,
+				0
+			]
+		},
+		{
+			"Target": "Parameter",
+			"Id": "Param44",
+			"Segments": [
+				0,
+				0,
+				0,
+				0.433,
+				0,
+				1,
+				1.311,
+				0,
+				2.189,
+				3,
+				3.067,
+				3,
+				0,
+				3.3,
+				3
+			]
+		}
+	]
+}

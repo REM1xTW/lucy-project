@@ -1,0 +1,9 @@
+{
+  "model": {
+    "name": "Youling",
+    "file": "youling.model3.json"
+  },
+  "textures": [
+    "youling.4096/texture_00.png"
+  ]
+}

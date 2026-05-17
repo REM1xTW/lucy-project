@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lucy 專案每日進度</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "SF Pro Display", "Inter", sans-serif;
+      background: radial-gradient(circle at top, #261844 0%, #120f25 48%, #090911 100%);
+      color: #fff;
+      min-height: 100vh;
+      padding: 28px 18px 60px;
+    }
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+    }
+    .hero, .card {
+      background: rgba(14, 14, 26, 0.76);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 24px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 20px 40px rgba(0,0,0,0.28);
+    }
+    .hero {
+      padding: 24px;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 5vw, 42px);
+    }
+    .sub {
+      color: rgba(255,255,255,0.72);
+      line-height: 1.6;
+      font-size: 15px;
+    }
+    .status-grid {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .status-item {
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(168,85,247,0.18);
+    }
+    .status-item small {
+      display: block;
+      color: rgba(255,255,255,0.54);
+      margin-bottom: 6px;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .cards {
+      display: grid;
+      gap: 16px;
+    }
+    .card {
+      padding: 22px;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 20px;
+    }
+    ul {
+      margin: 0;
+      padding-left: 0;
+      line-height: 1.8;
+      color: rgba(255,255,255,0.86);
+      list-style: none;
+    }
+
+    li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .status-icon {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      font-size: 13px;
+      margin-top: 2px;
+      background: rgba(255,255,255,0.08);
+    }
+
+    .done { background: rgba(34,197,94,0.18); color: #86efac; }
+    .doing { background: rgba(59,130,246,0.18); color: #93c5fd; }
+    .warn { background: rgba(251,191,36,0.18); color: #fde68a; }
+    .pause { background: rgba(244,114,182,0.16); color: #f9a8d4; }
+    a {
+      color: #c4b5fd;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .link-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      font-size: 13px;
+      color: #f3e8ff;
+    }
+    .quota-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .quota-box {
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(168,85,247,0.18);
+    }
+    .quota-title {
+      font-size: 13px;
+      color: rgba(255,255,255,0.7);
+      margin-bottom: 8px;
+    }
+    .quota-value {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .bar {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .bar > span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #60a5fa, #a78bfa);
+    }
+    .quota-note {
+      font-size: 12px;
+      color: rgba(255,255,255,0.58);
+      line-height: 1.5;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .action-btn {
+      appearance: none;
+      border: 1px solid rgba(196,181,253,0.28);
+      background: linear-gradient(135deg, rgba(96,165,250,0.18), rgba(167,139,250,0.18));
+      color: #fff;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .15s ease, border-color .15s ease, background .15s ease;
+    }
+    .action-btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(196,181,253,0.5);
+      background: linear-gradient(135deg, rgba(96,165,250,0.24), rgba(167,139,250,0.24));
+    }
+    .action-btn.secondary {
+      background: rgba(255,255,255,0.06);
+    }
+    .rescue-panel {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(96,165,250,0.18);
+      display: none;
+    }
+    .rescue-panel.show {
+      display: block;
+    }
+    .rescue-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .rescue-meta {
+      font-size: 12px;
+      color: rgba(255,255,255,0.58);
+    }
+    .rescue-status {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 10px;
+    }
+    .rescue-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.03);
+    }
+    .rescue-copy {
+      width: 100%;
+      margin-top: 12px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(7,7,16,0.6);
+      color: #f5f3ff;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.6;
+      resize: vertical;
+      min-height: 88px;
+    }
+    .micro {
+      font-size: 12px;
+      color: rgba(255,255,255,0.62);
+      margin-top: 8px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="pill">Lucy 專案每日進度 · 同步版</div>
+      <h1>Lucy 專案進度頁</h1>
+      <div class="sub">這頁是目前專案的網頁版進度頁，會跟著 Lucy Web v1 一起更新。現在主線不是「聊天能不能打通」，而是把已經打通的真聊天體驗磨穩、磨順、磨得更像 Lucy。</div>
+      <div class="status-grid">
+        <div class="status-item">
+          <small>專案階段</small>
+          v1 可聊天版持續打磨中
+        </div>
+        <div class="status-item">
+          <small>目前主線</small>
+          OpenClaw 真聊天串接
+        </div>
+        <div class="status-item">
+          <small>目前狀態</small>
+          真聊天已接上，現在在補穩定性 / 狀態感 / 體驗細節
+        </div>
+        <div class="status-item">
+          <small>風險點</small>
+          Live2D 真表情相容性仍不穩；附件仍只做到 UI 入口，尚未送進正式辨識流
+        </div>
+      </div>
+      <div class="actions">
+        <button class="action-btn" id="rescueCheckBtn" type="button">一鍵自救檢查</button>
+        <button class="action-btn secondary" id="copyHandoffBtn" type="button">複製接續指令</button>
+      </div>
+      <div class="rescue-panel" id="rescuePanel">
+        <div class="rescue-title">
+          <span>目前狀態 / 自救結果</span>
+          <span class="rescue-meta" id="rescueTimestamp">尚未檢查</span>
+        </div>
+        <ul class="rescue-status" id="rescueStatusList"></ul>
+        <textarea class="rescue-copy" id="handoffPrompt" readonly>延續 Lucy 專案。請先讀 session-handoff.md、SOUL.md、USER.md，然後接著處理 OpenClaw 真聊天串接與 web 介面穩定化。</textarea>
+        <div class="micro">如果真的卡住：先按一次檢查，再複製上面的接續指令開新對話，通常就能快速接回來。</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Codex 額度狀態</h2>
+      <div class="quota-grid">
+        <div class="quota-box">
+          <div class="quota-title">未來 5 小時</div>
+          <div class="quota-value" id="quota5hValue">讀取中…</div>
+          <div class="bar"><span id="quota5hBar" style="width:0%"></span></div>
+          <div class="quota-note" id="quota5hNote">正在同步真實 Codex 額度。</div>
+        </div>
+        <div class="quota-box">
+          <div class="quota-title">本週額度</div>
+          <div class="quota-value" id="quotaWeekValue">讀取中…</div>
+          <div class="bar"><span id="quotaWeekBar" style="width:0%"></span></div>
+          <div class="quota-note" id="quotaWeekNote">正在同步真實 Codex 額度。</div>
+        </div>
+        <div class="quota-box">
+          <div class="quota-title">目前 Lucy 對話 Context</div>
+          <div class="quota-value" id="quotaContextValue">讀取中…</div>
+          <div class="bar"><span id="quotaContextBar" style="width:0%"></span></div>
+          <div class="quota-note" id="quotaContextNote">正在同步 session 狀態。</div>
+        </div>
+      </div>
+      <div class="micro" id="quotaMeta">資料來源：OpenClaw status / usage</div>
+    </section>
+
+    <section class="card">
+      <h2>可開啟頁面</h2>
+      <div class="link-list">
+        <a href="http://100.113.112.56:8080/" target="_blank">主頁：Lucy Live2D Chat</a>
+        <a href="http://100.113.112.56:8080/progress.html" target="_blank">本進度頁</a>
+      </div>
+    </section>
+
+    <div class="cards">
+      <section class="card">
+        <h2>Context 爆量時怎麼辦</h2>
+        <ul>
+          <li><span class="status-icon warn">!</span><span>如果看到 <strong>Context used 95%</strong>，不用自己修，直接開新對話即可。</span></li>
+          <li><span class="status-icon done">✓</span><span>接續摘要已保存：<code>session-handoff.md</code></span></li>
+          <li><span class="status-icon done">✓</span><span>可用接續指令：<br><code>延續 Lucy 專案。請先讀 session-handoff.md、SOUL.md、USER.md，然後接著處理 OpenClaw 真聊天串接與 web 介面穩定化。</code></span></li>
+        </ul>
+      </section>
+      <section class="card">
+        <h2>已完成</h2>
+        <ul>
+          <li><span class="status-icon done">✓</span><span>角色主視覺首頁</span></li>
+          <li><span class="status-icon done">✓</span><span>待機模式與 mood badge</span></li>
+          <li><span class="status-icon done">✓</span><span>右下聊天按鈕與底部展開式聊天面板</span></li>
+          <li><span class="status-icon done">✓</span><span>thinking 狀態與 tab 基本骨架</span></li>
+          <li><span class="status-icon done">✓</span><span>附件選單與真 file picker</span></li>
+          <li><span class="status-icon done">✓</span><span>圖片 / 相機 / 任意檔案選擇入口</span></li>
+          <li><span class="status-icon done">✓</span><span>附件簡單顯示與辨識前資料結構</span></li>
+          <li><span class="status-icon done">✓</span><span>chat state / tab state / attachment state 資料化</span></li>
+          <li><span class="status-icon done">✓</span><span>OpenClaw 真聊天已接通，前端可直接收發 Lucy 回覆</span></li>
+          <li><span class="status-icon done">✓</span><span>串流回覆、跨裝置共用 session、歷史同步已上線</span></li>
+          <li><span class="status-icon done">✓</span><span>圖片訊息可顯示，聊天內可點開連結</span></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>進行中</h2>
+        <ul>
+          <li><span class="status-icon doing">⏳</span><span>聊天面板的滾動手感與桌面端穩定性持續補強</span></li>
+          <li><span class="status-icon doing">⏳</span><span>把連線狀態 / 額度 / session 狀態更自然地露出在 UI</span></li>
+          <li><span class="status-icon doing">⏳</span><span>整理附件真正送進辨識 / 聊天流程前的 payload 形狀</span></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>暫停 / 凍結</h2>
+        <ul>
+          <li><span class="status-icon pause">⏸</span><span>Live2D 真表情常駐同步，因為部分 `.exp3.json` 會壞臉</span></li>
+          <li><span class="status-icon done">✓</span><span>主頁目前維持安全版 mood 同步，不影響正常使用</span></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>下一步</h2>
+        <ul>
+          <li><span class="status-icon doing">⏳</span><span>把附件正式送進後端流程，讓圖片 / 檔案不只停在 UI</span></li>
+          <li><span class="status-icon doing">⏳</span><span>整理主頁更多 Lucy 感的在線狀態與回覆細節</span></li>
+          <li><span class="status-icon warn">!</span><span>如果附件接法需要改 OpenClaw 端 payload，我會再跟你確認決策點</span></li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>獨立項目：Lucy 專屬外觀 / 新皮企劃</h2>
+        <ul>
+          <li><span class="status-icon warn">!</span><span>目標：規劃屬於 Lucy 專案自己的外觀，不直接複製 Cyberpunk 2077 Lucy，但保留那種氣質。</span></li>
+          <li><span class="status-icon doing">⏳</span><span>內容：角色外觀設定、氣質定義、色彩語言、服裝方向、未來概念圖與 Live2D 皮的發展方向。</span></li>
+          <li><span class="status-icon pause">⏸</span><span>目前狀態：已確立為獨立項目，之後可與主專案並行推進。</span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+  <script>
+    const rescueCheckBtn = document.getElementById('rescueCheckBtn');
+    const copyHandoffBtn = document.getElementById('copyHandoffBtn');
+    const rescuePanel = document.getElementById('rescuePanel');
+    const rescueStatusList = document.getElementById('rescueStatusList');
+    const rescueTimestamp = document.getElementById('rescueTimestamp');
+    const handoffPrompt = document.getElementById('handoffPrompt');
+    const quota5hValue = document.getElementById('quota5hValue');
+    const quota5hBar = document.getElementById('quota5hBar');
+    const quota5hNote = document.getElementById('quota5hNote');
+    const quotaWeekValue = document.getElementById('quotaWeekValue');
+    const quotaWeekBar = document.getElementById('quotaWeekBar');
+    const quotaWeekNote = document.getElementById('quotaWeekNote');
+    const quotaContextValue = document.getElementById('quotaContextValue');
+    const quotaContextBar = document.getElementById('quotaContextBar');
+    const quotaContextNote = document.getElementById('quotaContextNote');
+    const quotaMeta = document.getElementById('quotaMeta');
+
+    const pagesToCheck = [
+      { label: '主頁', url: '/' },
+      { label: '進度頁', url: '/progress.html' }
+    ];
+
+    function statusIcon(ok, pending = false) {
+      if (pending) return '<span class="status-icon doing">⏳</span>';
+      return ok
+        ? '<span class="status-icon done">✓</span>'
+        : '<span class="status-icon warn">!</span>';
+    }
+
+    function renderRows(rows) {
+      rescueStatusList.innerHTML = rows.map((row) => `
+        <li class="rescue-row">
+          ${statusIcon(row.ok, row.pending)}
+          <span>${row.text}</span>
+        </li>
+      `).join('');
+    }
+
+    async function checkPage(page) {
+      try {
+        const response = await fetch(page.url, { method: 'GET', cache: 'no-store' });
+        return {
+          ok: response.ok,
+          text: response.ok
+            ? `${page.label} 可開啟（HTTP ${response.status}）`
+            : `${page.label} 回應異常（HTTP ${response.status}）`
+        };
+      } catch (error) {
+        return {
+          ok: false,
+          text: `${page.label} 檢查失敗：${error.message || '連線失敗'}`
+        };
+      }
+    }
+
+    async function runRescueCheck() {
+      rescuePanel.classList.add('show');
+      rescueTimestamp.textContent = '檢查中…';
+      renderRows([
+        { pending: true, text: '正在檢查頁面可用性…' },
+        { pending: true, text: '正在整理目前建議操作…' }
+      ]);
+
+      const results = await Promise.all(pagesToCheck.map(checkPage));
+      const allOk = results.every((item) => item.ok);
+      const rows = [...results];
+
+      try {
+        const statusResponse = await fetch(`${getBridgeBaseUrl()}/health`, { cache: 'no-store' });
+        rows.push({
+          ok: statusResponse.ok,
+          text: statusResponse.ok ? 'Lucy bridge 正在運作，聊天橋接服務有活著。' : `Lucy bridge 回應異常（HTTP ${statusResponse.status}）`
+        });
+      } catch (error) {
+        rows.push({ ok: false, text: `Lucy bridge 檢查失敗：${error.message || '連線失敗'}` });
+      }
+
+      if (allOk) {
+        rows.push({ ok: true, text: '目前頁面都正常；如果聊天怪怪的，優先懷疑 bridge / session 狀態，不是你按壞。' });
+        rows.push({ ok: true, text: '你可以先看這頁確認即時狀態，真的卡住再複製接續指令開新對話。' });
+      } else {
+        rows.push({ ok: false, text: '有頁面異常時，先重新整理一次；若還是不行，直接複製接續指令開新對話叫我接手。' });
+      }
+
+      renderRows(rows);
+      rescueTimestamp.textContent = `上次檢查：${new Date().toLocaleString('zh-TW', { hour12: false })}`;
+    }
+
+    function formatResetTime(resetAt) {
+      if (!resetAt) return '重置時間未知';
+      return new Date(resetAt).toLocaleString('zh-TW', { hour12: false });
+    }
+
+    function applyQuotaBox(valueEl, barEl, noteEl, windowData, emptyText) {
+      if (!windowData) {
+        valueEl.textContent = emptyText;
+        barEl.style.width = '0%';
+        noteEl.textContent = '目前沒有可用的額度資料。';
+        return;
+      }
+
+      valueEl.textContent = `${windowData.leftPercent}% 剩餘`;
+      barEl.style.width = `${windowData.leftPercent}%`;
+      noteEl.textContent = `已使用 ${windowData.usedPercent}% · 重置 ${formatResetTime(windowData.resetAt)}`;
+    }
+
+    function getBridgeBaseUrl() {
+      const { protocol, hostname } = window.location;
+      return `${protocol}//${hostname}:8787`;
+    }
+
+    async function loadQuotaStatus() {
+      try {
+        const response = await fetch(`${getBridgeBaseUrl()}/api/status?sessionId=lucy-main`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (!data.ok) throw new Error(data.detail || 'status_failed');
+
+        const windows = Array.isArray(data.windows) ? data.windows : [];
+        const fiveHour = windows.find((item) => item.label === '5h');
+        const week = windows.find((item) => /week/i.test(item.label || ''));
+        const session = data.session || null;
+
+        applyQuotaBox(quota5hValue, quota5hBar, quota5hNote, fiveHour, '5h 資料缺失');
+        applyQuotaBox(quotaWeekValue, quotaWeekBar, quotaWeekNote, week, '週額度資料缺失');
+
+        if (session) {
+          quotaContextValue.textContent = `${session.percentUsed}% 已用`;
+          quotaContextBar.style.width = `${session.percentUsed}%`;
+          quotaContextNote.textContent = `${session.model || '模型未知'} · ${session.totalTokens.toLocaleString('en-US')} / ${session.contextTokens.toLocaleString('en-US')} tokens`;
+        } else {
+          quotaContextValue.textContent = 'Session 資料缺失';
+          quotaContextBar.style.width = '0%';
+          quotaContextNote.textContent = '目前抓不到 Lucy 對話的 context 資訊。';
+        }
+
+        const providerName = data.provider?.name || 'Codex';
+        const providerPlan = data.provider?.plan ? ` · ${data.provider.plan}` : '';
+        quotaMeta.textContent = `資料來源：OpenClaw status / usage · ${providerName}${providerPlan} · 更新 ${new Date(data.updatedAt || Date.now()).toLocaleString('zh-TW', { hour12: false })}`;
+      } catch (error) {
+        quota5hValue.textContent = '讀取失敗';
+        quotaWeekValue.textContent = '讀取失敗';
+        quotaContextValue.textContent = '讀取失敗';
+        quota5hBar.style.width = '0%';
+        quotaWeekBar.style.width = '0%';
+        quotaContextBar.style.width = '0%';
+        quota5hNote.textContent = '暫時抓不到真實額度資料。';
+        quotaWeekNote.textContent = '暫時抓不到真實額度資料。';
+        quotaContextNote.textContent = '暫時抓不到 session 狀態。';
+        quotaMeta.textContent = `資料來源：OpenClaw status / usage · 同步失敗：${error.message || 'unknown error'}`;
+      }
+    }
+
+    async function copyPrompt() {
+      try {
+        await navigator.clipboard.writeText(handoffPrompt.value);
+        copyHandoffBtn.textContent = '已複製';
+        setTimeout(() => {
+          copyHandoffBtn.textContent = '複製接續指令';
+        }, 1600);
+      } catch (error) {
+        handoffPrompt.focus();
+        handoffPrompt.select();
+        copyHandoffBtn.textContent = '請手動複製';
+        setTimeout(() => {
+          copyHandoffBtn.textContent = '複製接續指令';
+        }, 2000);
+      }
+    }
+
+    rescueCheckBtn.addEventListener('click', runRescueCheck);
+    copyHandoffBtn.addEventListener('click', copyPrompt);
+    loadQuotaStatus();
+    setInterval(loadQuotaStatus, 60000);
+  </script>
+</body>
+</html>
